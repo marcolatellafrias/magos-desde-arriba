@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Exporta para Windows y arma builds/magos-desde-arriba-windows.zip. steam_appid.txt va al lado del ejecutable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+GODOT="${GODOT_EXE:-D:/Godot/Godot_v4.5.1-stable_win64.exe/Godot_v4.5.1-stable_win64_console.exe}"
+OUT="builds/magos-desde-arriba"; ZIP="builds/magos-desde-arriba-windows.zip"
+# Con ventana: precompila los shaders, y sin ventana no puede. Sin eso, la primera vez tarda medio minuto en abrir.
+rm -rf "$OUT" "$ZIP"; mkdir -p "$OUT"
+"$GODOT" --path . --export-release "Windows Desktop" "$OUT/MagosDesdeArriba.exe"
+cp steam_appid.txt dist/LEEME.txt "$OUT/"
+powershell -NoProfile -Command "Compress-Archive -Path '$OUT/*' -DestinationPath '$ZIP'"
+echo "listo: $ZIP"

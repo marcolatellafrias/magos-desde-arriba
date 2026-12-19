@@ -1,0 +1,349 @@
+class_name Juego
+extends Node3D
+## Arma el nivel, la cámara y la entrada. Todo lo demás se busca por Juego.actual.
+
+const LADO := 34.0
+const CAMARA := Vector3(0, 17.0, 10.4)
+
+static var actual: Juego
+
+var mago: Mago  # el mío
+var magos := {}  # jugador -> Mago, el mío incluido
+var dummies: Array[Dummy] = []
+var cosas := {}  # id -> Objeto: lo suelto que comparten todos
+var panel: PanelRed
+var camara: Camera3D
+var hechizos: Hechizos
+var efectos: Efectos
+var sonidos: Sonidos
+var hud: Hud
+var cursor_forzado: Variant = null  # para las pruebas
+var _marca := 0.0
+var _zoom := 1.0
+
+
+func _ready() -> void:
+	actual = self
+	Engine.time_scale = 1.0
+	_ambiente()
+	_nivel()
+	sonidos = Sonidos.new()
+	add_child(sonidos)
+	var orden: Array = Red.jugadores.keys()
+	orden.sort()
+	for i in orden.size():
+		var m := Mago.new()
+		m.quien = orden[i]
+		m.es_mio = m.quien == Red.yo()
+		m.nombre = Red.jugadores[m.quien].nombre
+		m.vestir(Red.jugadores[m.quien].aspecto)
+		m.position = Vector3((i - (orden.size() - 1) / 2.0) * 2.6, 0.1, 5)
+		magos[m.quien] = m
+		if m.es_mio:
+			mago = m
+	camara = Camera3D.new()
+	camara.fov = 45.0
+	add_child(camara)
+	camara.position = mago.position + CAMARA
+	camara.look_at(mago.position)
+	efectos = Efectos.new()
+	hechizos = Hechizos.new()
+	add_child(efectos)
+	add_child(hechizos)
+	for m: Mago in magos.values():
+		add_child(m)
+	for m: Mago in magos.values():  # entre magos no se chocan
+		for otro: Mago in magos.values():
+			if otro != m:
+				m.add_collision_exception_with(otro)
+	var capa := CanvasLayer.new()
+	add_child(capa)
+	hud = Hud.new()
+	capa.add_child(hud)
+	panel = PanelRed.new()
+	capa.add_child(panel)
+	panel.visible = Red.jugadores.size() < 2
+	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4)]:
+		var d := Dummy.new()
+		d.casa = donde
+		d.position = donde
+		d.rotation.y = PI
+		d.indice = dummies.size()
+		dummies.append(d)
+		add_child(d)
+	for donde: Vector3 in [Vector3(-8, 0.5, 2), Vector3(-9, 0.5, 2.8), Vector3(-8.5, 1.5, 2.3), Vector3(8, 0.5, 1), Vector3(9, 0.5, 2)]:
+		var caja := Objeto.crear(Vector3.ONE * 0.9, Color(0.5, 0.33, 0.18), 2.0)
+		caja.position = donde
+		add_child(caja)
+		registrar(caja, cosas.size() + 1)
+
+
+# --- Lo compartido -----------------------------------------------------------
+
+## `id` 0: cada máquina tiene la suya, y con amigos la telequinesis no la agarra.
+func registrar(o: Objeto, id: int) -> void:
+	if id == 0:
+		if Red.activa:
+			o.remove_from_group("movible")
+		return
+	o.red_id = id
+	cosas[id] = o
+	o.tree_exited.connect(func() -> void: cosas.erase(id))
+	if not Red.manda():
+		o.copia = Copia.new()
+		o.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		o.freeze = true
+
+
+## Los dummies van en negativo.
+func cosa(id: int) -> Node3D:
+	return dummies[-id - 1] if id < 0 else cosas.get(id)
+
+
+func id_de(n: Node3D) -> int:
+	return -(n as Dummy).indice - 1 if n is Dummy else (n as Objeto).red_id
+
+
+func mago_cercano(donde: Vector3) -> Mago:
+	var mejor := mago
+	for m: Mago in magos.values():
+		if m.global_position.distance_squared_to(donde) < mejor.global_position.distance_squared_to(donde):
+			mejor = m
+	return mejor
+
+
+func quitar_mago(quien: int) -> void:
+	var m: Mago = magos.get(quien)
+	if m == null or m.es_mio:
+		return
+	hud.decir("Se fue " + m.nombre, Color.GRAY)
+	efectos.humo(m.global_position + Vector3.UP, 12, 0.8)
+	magos.erase(quien)
+	m.queue_free()
+
+
+## Lo que cambió de lugar, en tandas que entran en un paquete.
+func foto_mundo(todo: bool) -> Array:
+	var quietos := PackedFloat32Array()
+	for d in dummies:
+		quietos.append_array(d.foto())
+	var tandas := []
+	var ids := PackedInt32Array()
+	var lugares := PackedFloat32Array()
+	for id: int in cosas:
+		var o: Objeto = cosas[id]
+		if o.sleeping and not todo:
+			continue
+		var p := o.global_position
+		var q := o.global_basis.get_rotation_quaternion()
+		ids.append(id)
+		lugares.append_array(PackedFloat32Array([p.x, p.y, p.z, q.x, q.y, q.z, q.w]))
+		if ids.size() == 25:
+			tandas.append([quietos, ids, lugares])
+			quietos = PackedFloat32Array()
+			ids = PackedInt32Array()
+			lugares = PackedFloat32Array()
+	if not ids.is_empty() or not quietos.is_empty():
+		tandas.append([quietos, ids, lugares])
+	return tandas
+
+
+func recibir_mundo(quietos: PackedFloat32Array, ids: PackedInt32Array, l: PackedFloat32Array) -> void:
+	if quietos.size() == dummies.size() * 6:
+		for i in dummies.size():
+			dummies[i].recibir_foto(quietos.slice(i * 6, i * 6 + 6))
+	for i in ids.size():
+		var o: Objeto = cosas.get(ids[i])
+		if o != null and o.copia != null:
+			var k := i * 7
+			o.copia.poner(Vector3(l[k], l[k + 1], l[k + 2]), Quaternion(l[k + 3], l[k + 4], l[k + 5], l[k + 6]).normalized())
+
+
+func _sacar_orbe(hechizo: int) -> void:
+	for o in get_tree().get_nodes_in_group("orbe"):
+		if (o as Orbe).hechizo == hechizo:
+			o.queue_free()
+
+
+## Lo que decide el que manda y pasa en todas las máquinas.
+func pasar(que: String, d: Array) -> void:
+	match que:
+		"explota":  # dónde, cadena, potencia, radio, de quién, qué hechizo
+			_sacar_orbe(d[5])
+			var cadena := Array(d[1])
+			var potencia: float = d[2]
+			efectos.explosion(d[0], cadena, potencia, d[3], d[4] == Red.yo())
+			sonidos.tocar("explosion", clampf(1.5 - potencia * 0.1, 0.5, 1.5), clampf(-16.0 + potencia * 2.2, -16.0, 2.0))
+			if Poderes.RAYO in cadena:
+				sonidos.tocar("rayo", randf_range(0.8, 1.1), -5.0)
+		"chupa":
+			_sacar_orbe(d[2])
+			efectos.aviso(d[0], d[1], 0.4, Poderes.COLORES[Poderes.TELEQUINESIS])
+		"rayo":
+			efectos.rayo(d[0], d[1], Poderes.COLORES[Poderes.RAYO], 0.06)
+		"rocas":  # cada una: id, lado, masa, vida, forma, lugar, velocidad
+			for r: Array in d[0]:
+				var o := Objeto.roca(r[1], Color(0.62, 0.55, 0.5), r[2], r[3], r[4])
+				add_child(o)
+				o.global_position = r[5]
+				registrar(o, r[0])
+				o.linear_velocity = r[6]
+		"quitar":
+			if cosas.has(d[0]):
+				cosas[d[0]].queue_free()
+		"numero":
+			hud.numero(d[0], d[1])
+		"dummy_muere":
+			dummies[d[0]].morir(d[1], d[2], d[3])
+		"dummy_vuelve":
+			dummies[d[0]].volver()
+		"dummy_pierde":
+			dummies[d[0]].perder(d[1], d[2], d[3])
+		"nada", "agarra", "suelta":
+			var m: Mago = magos.get(d[0])
+			if m == null:
+				return
+			if que == "nada":
+				m.decir("No hay nada que agarrar", Color.GRAY)
+				m.sonar("puf", 1.3, -8.0)
+			elif que == "agarra":
+				m.sosteniendo = d[1]
+				m.sonar("viento", 0.7, -8.0)
+				for id: int in d[1]:
+					var n := cosa(id)
+					if n != null:
+						efectos.brote(Poderes.TELEQUINESIS, n.global_position + Vector3.UP * 0.5, 14, 3.0, 0.5, 0.5)
+			else:
+				m.sosteniendo = PackedInt32Array()
+				m.sacudir(0.2)
+				m.sonar("lanzar", 0.8, -4.0)
+
+
+# --- Entrada y cámara --------------------------------------------------------
+
+## Punto del piso donde apunta el mouse.
+func cursor() -> Vector3:
+	if cursor_forzado != null:
+		return cursor_forzado
+	var m := get_viewport().get_mouse_position()
+	var punto: Variant = Plane(Vector3.UP, 0.0).intersects_ray(camara.project_ray_origin(m), camara.project_ray_normal(m))
+	if punto == null:
+		return mago.global_position + Vector3.FORWARD
+	var l := LADO / 2.0 - 0.8
+	return Vector3(clampf(punto.x, -l, l), 0.0, clampf(punto.z, -l, l))
+
+
+func agarre_apretado() -> bool:
+	return cursor_forzado != null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento is InputEventKey and not evento.echo:
+		var poder := Poderes.TECLAS.find(evento.physical_keycode)
+		if poder != -1 and not evento.pressed:
+			mago.soltar_poder(poder)
+		elif not evento.pressed:
+			return
+		elif poder != -1:
+			mago.apretar_poder(poder)
+		elif evento.physical_keycode == KEY_F1:
+			panel.visible = not panel.visible
+		elif evento.physical_keycode == KEY_H:
+			hud.ayuda = not hud.ayuda
+		elif evento.physical_keycode == KEY_L:
+			mago.conjuro.limite = 3 if mago.conjuro.limite == 0 else 0
+			hud.decir("Hasta 3 cadenas" if mago.conjuro.limite == 3 else "Cadenas sin límite", Color.WHITE)
+		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
+			mago.circulo.visible = not mago.circulo.visible
+			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
+	elif evento is InputEventMouseButton and evento.pressed:
+		if evento.button_index == MOUSE_BUTTON_LEFT:
+			mago.apretar_lanzar()
+		elif evento.button_index == MOUSE_BUTTON_RIGHT:
+			_marca = 0.0
+
+
+func _process(delta: float) -> void:
+	_marca -= delta
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto:
+		mago.destino = cursor()
+		if _marca <= 0.0:
+			_marca = 0.3
+			efectos.onda(mago.destino + Vector3.UP * 0.06, Color(0.4, 0.9, 0.5), 0.5, 0.3, 0.12)
+	# La cámara se corre hacia donde apuntás, para ver dónde cae lo que tirás.
+	var foco := mago.global_position.lerp(cursor(), 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
+	# y se acerca con cada cadena.
+	_zoom = lerpf(_zoom, 1.0 - 0.045 * minf(mago.conjuro.cadena.size(), 5), minf(1.0, 2.5 * delta))
+	camara.position = camara.position.lerp(foco + CAMARA * _zoom, minf(1.0, 4.0 * delta))
+
+
+func _ambiente() -> void:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.05, 0.05, 0.09)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.5, 0.52, 0.75)
+	e.ambient_light_energy = 0.55
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.glow_enabled = true
+	e.glow_intensity = 0.7
+	e.glow_bloom = 0.05
+	var w := WorldEnvironment.new()
+	w.environment = e
+	add_child(w)
+	var sol := DirectionalLight3D.new()
+	sol.rotation_degrees = Vector3(-55, 35, 0)
+	sol.light_color = Color(1, 0.93, 0.82)
+	sol.light_energy = 0.9
+	sol.shadow_enabled = true
+	add_child(sol)
+
+
+func _nivel() -> void:
+	# Piso damero, para que se lea el movimiento.
+	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
+	for x in 2:
+		for y in 2:
+			img.set_pixel(x, y, Color(0.27, 0.29, 0.33) if (x + y) % 2 == 0 else Color(0.23, 0.25, 0.29))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 0.25
+	mat.roughness = 1.0
+	_bloque(Vector3(0, -0.5, 0), Vector3(LADO, 1, LADO), mat)
+	var muro := Efectos.mate(Color(0.3, 0.27, 0.36))
+	for s: float in [-1.0, 1.0]:
+		_bloque(Vector3(s * LADO / 2, 0.15, 0), Vector3(0.8, 0.3, LADO), muro)
+		_bloque(Vector3(0, 0.15, s * LADO / 2), Vector3(LADO, 0.3, 0.8), muro)
+		_tope(Vector3(s * (LADO / 2 - 0.4), 0, 0), Vector3(-s, 0, 0))
+		_tope(Vector3(0, 0, s * (LADO / 2 - 0.4)), Vector3(0, 0, -s))
+		for z: float in [-9.0, 10.0]:
+			_bloque(Vector3(s * 10.0, 1.2, z), Vector3(1.4, 2.4, 1.4), muro)
+
+
+## Pared invisible hasta arriba: nada sale volando de la arena.
+func _tope(donde: Vector3, normal: Vector3) -> void:
+	var b := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	var plano := WorldBoundaryShape3D.new()
+	plano.plane = Plane(normal, 0.0)
+	c.shape = plano
+	b.add_child(c)
+	b.position = donde
+	add_child(b)
+
+
+func _bloque(donde: Vector3, tamano: Vector3, mat: Material) -> void:
+	var b := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	var f := BoxShape3D.new()
+	f.size = tamano
+	c.shape = f
+	b.add_child(c)
+	var m := MeshInstance3D.new()
+	m.mesh = Efectos.caja(tamano)
+	m.material_override = mat
+	b.add_child(m)
+	b.position = donde
+	add_child(b)

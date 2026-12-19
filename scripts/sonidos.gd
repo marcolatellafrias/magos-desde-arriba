@@ -1,0 +1,129 @@
+class_name Sonidos
+extends Node
+## Sonidos hechos por código al arrancar, sin archivos.
+
+const FREC := 22050
+
+var _sonidos := {}
+var _voces: Array[AudioStreamPlayer] = []
+var _turno := 0
+var _fondo := AudioStreamPlayer.new()
+
+
+func _ready() -> void:
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	# Todo lo mágico suena en una caverna.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(1, "Magia")
+	var eco := AudioEffectReverb.new()
+	eco.room_size = 0.75
+	eco.damping = 0.55
+	eco.wet = 0.28
+	eco.hipass = 0.12
+	AudioServer.add_bus_effect(1, eco)
+	for i in 24:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		_voces.append(v)
+	# La nota de cada tecla: un gong grave. Los parciales no son armónicos, por eso no es melosa.
+	_tono("nota", 1.3, func(t: float) -> float:
+		var golpe := sin(TAU * (52.0 * t + 5.0 * (1.0 - exp(-t * 22.0)))) * exp(-t * 9.0)
+		var cuerpo := (_s(98, t) + 0.8 * _s(98.9, t)) * exp(-t * 3.2) + 0.55 * _s(147.4, t) * exp(-t * 4.0)
+		var metal := 0.32 * _s(270.6, t) * exp(-t * 5.0) + 0.2 * _s(399.0, t) * exp(-t * 7.0) + 0.12 * _s(641.0, t) * exp(-t * 11.0)
+		return golpe * 0.55 + (cuerpo + metal) * 0.3)
+	# La perfecta le suma una quinta abierta que florece.
+	_tono("perfecto", 1.8, func(t: float) -> float:
+		var abre := minf(1.0, t * 7.0) * exp(-t * 2.6)
+		return (_s(196, t) + 0.8 * _s(197.3, t) + 0.8 * _s(294, t) + 0.6 * _s(295.6, t) + 0.3 * _s(589.0, t) * (0.6 + 0.4 * _s(6, t))) * abre * 0.24)
+	# El pulso es un latido.
+	_tono("latido", 0.22, func(t: float) -> float: return sin(TAU * (58.0 * t + 4.0 * (1.0 - exp(-t * 30.0)))) * exp(-t * 17.0) * 0.9 + _ruido() * exp(-t * 160.0) * 0.25)
+	# Lo que se mantiene junta fuerza: sierras que suben de a poco.
+	_tono("zumbido", 2.4, func(t: float) -> float:
+		var f := 55.0 * t + 11.0 * t * t
+		return (_sierra(f) + _sierra(f * 1.007) + 0.7 * _sierra(f * 1.498)) * minf(1.0, t * 1.6) * 0.2)
+	_tono("puf", 0.9, func(t: float) -> float: return (sin(TAU * (150.0 * t - 60.0 * t * t)) * 0.5 + _ruido() * 0.25) * exp(-t * 4.5))
+	_tono("tele", 0.8, func(t: float) -> float: return sin(TAU * 82.0 * t + 5.0 * sin(TAU * 7.0 * t) + 2.0 * _s(123, t)) * minf(1.0, t * 12.0) * exp(-t * 4.5) * 0.6)
+	_filtrado("chof", 0.22, 0.4, 16.0, 45.0)
+	_filtrado("golpe", 0.35, 0.08, 12.0, 46.0)
+	_filtrado("explosion", 2.2, 0.11, 2.3, 36.0)
+	_filtrado("lanzar", 0.6, 0.2, 6.5, 62.0)
+	_filtrado("fuego", 0.8, 0.14, 4.5, 0.0)
+	# La electricidad no es soplido: son chasquidos.
+	var chasquido := [0.0]
+	_tono("rayo", 0.6, func(t: float) -> float:
+		if randf() < 0.035 * exp(-t * 3.0):
+			chasquido[0] = randf_range(0.6, 1.0) * signf(_ruido())
+		chasquido[0] *= 0.86
+		return chasquido[0] + _sierra(110.0 * t) * exp(-t * 10.0) * 0.3)
+	# El viento crece y se va.
+	var estado := [0.0]
+	_tono("viento", 1.0, func(t: float) -> float:
+		estado[0] = lerpf(estado[0], _ruido(), 0.06 + 0.12 * sin(t * PI))
+		return estado[0] * sin(t * PI) * 2.6)
+	# El fondo de la cadena: 2 s justos de vueltas enteras, para que cierre sin salto.
+	_tono("carga", 2.0, func(t: float) -> float:
+		return (_sierra(49.0 * t) + _sierra(49.5 * t) + 0.6 * _sierra(73.5 * t) + 0.5 * _s(98, t) * (0.5 + 0.5 * _s(3, t))) * 0.2, true)
+	_fondo.stream = _sonidos["carga"]
+	_fondo.bus = "Magia"
+	_fondo.volume_db = -60.0
+	add_child(_fondo)
+	_fondo.play()
+
+
+## Cuánto poder hay cargado (0 = nada): el fondo crece y sube con la cadena.
+func cargar(cuanto: float, delta: float) -> void:
+	var meta := -60.0 if cuanto <= 0.0 else -21.0 + minf(cuanto, 6.0) * 2.2
+	_fondo.volume_db = move_toward(_fondo.volume_db, meta, delta * (160.0 if meta > _fondo.volume_db else 110.0))
+	_fondo.pitch_scale = lerpf(_fondo.pitch_scale, 1.0 + minf(cuanto, 9.0) * 0.11, minf(1.0, delta * 6.0))
+
+
+## Sierra con pocos armónicos: áspera pero sin chillar.
+func _sierra(vueltas: float) -> float:
+	var f := TAU * vueltas
+	return sin(f) + 0.5 * sin(2.0 * f) + 0.33 * sin(3.0 * f) + 0.25 * sin(4.0 * f) + 0.2 * sin(5.0 * f)
+
+
+func tocar(nombre: String, tono := 1.0, volumen := 0.0) -> AudioStreamPlayer:
+	var v := _voces[_turno]
+	_turno = (_turno + 1) % _voces.size()
+	v.stream = _sonidos[nombre]
+	v.pitch_scale = maxf(0.1, tono)
+	v.volume_db = volumen
+	v.bus = "Master" if nombre in ["latido", "chof", "golpe"] else "Magia"
+	v.play()
+	return v
+
+
+func _s(f: float, t: float) -> float:
+	return sin(TAU * f * t)
+
+
+func _ruido() -> float:
+	return randf() * 2.0 - 1.0
+
+
+## Ruido sordo que se apaga, con un golpe grave que baja de tono.
+func _filtrado(nombre: String, segundos: float, filtro: float, caida: float, grave: float) -> void:
+	var estado := [0.0]
+	_tono(nombre, segundos, func(t: float) -> float:
+		estado[0] = lerpf(estado[0], _ruido(), filtro)
+		var bajo := sin(TAU * grave * (t * 0.6 + (1.0 - exp(-t * 12.0)) / 12.0)) if grave > 0.0 else 0.0
+		return (estado[0] * 1.8 + bajo * 0.7) * exp(-t * caida))
+
+
+func _tono(nombre: String, segundos: float, onda: Callable, vuelve := false) -> void:
+	var n := int(segundos * FREC)
+	var datos := PackedByteArray()
+	datos.resize(n * 2)
+	for i in n:
+		var t := float(i) / FREC
+		var borde := 1.0 if vuelve else minf(1.0, minf(t / 0.002, (segundos - t) / 0.02))
+		datos.encode_s16(i * 2, int(clampf(onda.call(t) * borde, -1.0, 1.0) * 32000))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = FREC
+	w.data = datos
+	if vuelve:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = n
+	_sonidos[nombre] = w

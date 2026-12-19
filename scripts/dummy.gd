@@ -1,0 +1,171 @@
+class_name Dummy
+extends Cuerpo
+## Blanco de práctica: no ataca, pierde partes con el daño, muere y reaparece en su lugar.
+
+const VIDA_MAX := 100.0
+
+var casa := Vector3.ZERO
+var vida := VIDA_MAX
+var carga := {}  # hechizo que lleva encima si lo tiran con telequinesis
+var indice := 0  # cuál es, para las otras máquinas
+var _copia := Copia.new()
+var _desarmando := false
+var _calma := 0.0
+var _fuego := 0.0
+var _llama: CPUParticles3D
+
+
+func _ready() -> void:
+	armar(Color(0.86, 0.72, 0.45), Color(0.72, 0.55, 0.32), Color(0.5, 0.36, 0.22))
+	adornar("torso", Efectos.caja(Vector3(0.3, 0.3, 0.04)), Vector3(0, 0.05, -0.17), Color(0.85, 0.15, 0.12))
+	adornar("torso", Efectos.caja(Vector3(0.13, 0.13, 0.05)), Vector3(0, 0.05, -0.18), Color(0.95, 0.92, 0.85))
+	adornar("cabeza", Efectos.caja(Vector3(0.07, 0.07, 0.03)), Vector3(-0.09, 0.24, -0.18), Color(0.1, 0.08, 0.08))
+	adornar("cabeza", Efectos.caja(Vector3(0.07, 0.07, 0.03)), Vector3(0.09, 0.24, -0.18), Color(0.1, 0.08, 0.08))
+	_llama = Efectos.estela(Poderes.FUEGO, 0.42, 22)
+	_llama.position.y = 1.0
+	_llama.gravity = Vector3.UP * 5.0
+	_llama.emitting = false
+	add_child(_llama)
+	add_to_group("movible")
+
+
+func recibir(dano: float, impulso: Vector3) -> void:
+	if muerto or not Red.manda():
+		return
+	mirar(-impulso)
+	empujar(impulso)
+	var antes := vida
+	vida -= dano
+	_calma = 0.0
+	if dano >= 4.0:
+		Red.mundo("numero", [global_position + Vector3.UP * 2.0, roundi(dano)])
+	if vida <= 0.0:
+		_morir(impulso, dano)
+		return
+	# Cada cuarto de vida que pierde, se le va un miembro.
+	for i in int(ceilf(antes / 25.0) - ceilf(vida / 25.0)):
+		var quedan: Array[String] = []
+		for nombre: String in ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]:
+			if tiene(nombre):
+				quedan.append(nombre)
+		if not quedan.is_empty():
+			arrancar(quedan.pick_random(), impulso * 0.7 + Vector3.UP * 4.0)
+
+
+func quemar(segundos: float) -> void:
+	if not muerto:
+		_fuego = maxf(_fuego, segundos)
+
+
+func _morir(impulso: Vector3, dano: float) -> void:
+	var ids := {}
+	for nombre: String in PARTES:
+		ids[nombre] = Red.nuevo_id()
+	_fuego = 0.0
+	carga = {}
+	Red.mundo("dummy_muere", [indice, impulso * 0.6, 3.0 + minf(9.0, dano * 0.06), ids])
+	await get_tree().create_timer(2.2).timeout
+	vida = VIDA_MAX
+	Red.mundo("dummy_vuelve", [indice])
+
+
+func volver() -> void:
+	global_position = casa
+	_copia = Copia.new()
+	rearmar()
+	Juego.actual.efectos.humo(casa + Vector3.UP * 0.5, 10, 0.8, Color(0.5, 0.48, 0.45))
+
+
+func morir(impulso: Vector3, dispersion: float, ids: Dictionary) -> void:
+	_ids = ids.duplicate()
+	_desarmando = true
+	desarmar(impulso, dispersion)
+	_desarmando = false
+	_ids = {}
+	_llama.emitting = false
+	Juego.actual.efectos.sacudir(0.25)
+	Juego.actual.sonidos.tocar("golpe", 0.6, -4.0)
+
+
+## Un miembro suelto: el que manda avisa a todos, y `perder` lo saca.
+func arrancar(nombre: String, velocidad: Vector3) -> void:
+	if _desarmando:
+		super(nombre, velocidad)
+	elif tiene(nombre):
+		Red.mundo("dummy_pierde", [indice, nombre, velocidad, Red.nuevo_id()])
+
+
+func perder(nombre: String, velocidad: Vector3, id: int) -> void:
+	_ids = {nombre: id}
+	super.arrancar(nombre, velocidad)
+
+
+# --- Para las otras máquinas -------------------------------------------------
+
+## Lugar, giro, paso, y cómo está.
+func foto() -> PackedFloat32Array:
+	var como := int(caido > 0.0) + 2 * int(sostenido) + 4 * int(_fuego > 0.0) + 8 * int(volando)
+	return PackedFloat32Array([global_position.x, global_position.y, global_position.z, rotation.y, Vector2(andar.x, andar.z).length(), como])
+
+
+func recibir_foto(f: PackedFloat32Array) -> void:
+	if muerto:
+		return
+	_copia.poner(Vector3(f[0], f[1], f[2]), Quaternion(Vector3.UP, f[3]))
+	andar = Vector3(f[4], 0, 0)
+	var como := int(f[5])
+	caido = 0.3 if como & 1 else 0.0
+	sostenido = como & 2 != 0
+	_fuego = 1.0 if como & 4 else 0.0
+	volando = como & 8 != 0
+
+
+func _physics_process(delta: float) -> void:
+	if muerto:
+		return
+	if not Red.manda():
+		if not _copia.vacia():
+			global_transform = _copia.leer()
+		_llama.emitting = _fuego > 0.0
+		_animar(delta)
+		_gotear(delta)
+		return
+	if _fuego > 0.0:
+		_fuego -= delta
+		vida -= 7.0 * delta
+		if vida <= 0.0:
+			_morir(Vector3.UP * 2.0, 10.0)
+			return
+	_llama.emitting = _fuego > 0.0
+	# Cuando lo dejan tranquilo, vuelve caminando a su lugar.
+	_calma = 0.0 if sostenido or caido > 0.0 else _calma + delta
+	var vuelta := casa - global_position
+	vuelta.y = 0.0
+	andar = Vector3.ZERO
+	if _calma > 2.0:
+		if vuelta.length() > 0.3:
+			andar = vuelta.normalized() * 2.2
+			mirar(andar, 0.15)
+		else:
+			mirar(Juego.actual.mago_cercano(global_position).global_position - global_position, 0.1)
+	var rapidez := empuje.length()
+	var perdida := mover(delta)
+	if perdida > 9.0 and not sostenido:
+		_estrellarse(rapidez, perdida)
+	elif global_position.y < -15.0:
+		_morir(Vector3.ZERO, 10.0)
+
+
+## Chocó fuerte contra una pared, el piso u otro dummy.
+func _estrellarse(rapidez: float, perdida: float) -> void:
+	for i in get_slide_collision_count():
+		var golpe := get_slide_collision(i)
+		var otro := golpe.get_collider() as Dummy
+		if otro != null and otro != self:
+			otro.recibir(rapidez * 1.6, -golpe.get_normal() * rapidez * 0.6)
+	Juego.actual.sonidos.tocar("golpe", 0.8, -6.0)
+	if not carga.is_empty():
+		var c := carga
+		carga = {}
+		Juego.actual.hechizos.impacto(global_position + Vector3.UP * 0.4, c.cadena, c.potencia, c.quien)
+	recibir(perdida * 1.8, -empuje * 0.2)

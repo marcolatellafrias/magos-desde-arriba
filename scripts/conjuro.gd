@@ -1,0 +1,250 @@
+class_name Conjuro
+extends RefCounted
+## El ritmo y las cadenas, sin teclado ni dibujos. Cada tecla a tiempo es un ESLABÓN y cada poder
+## es una CADENA de eslabones (su figura rítmica), que se cierra cuando están todos. Cerrada una,
+## se puede seguir con otra en el pulso siguiente, o lanzar. Lanzar con una abierta sale peor.
+## Errar una nota, o esperar demasiado, es pifia.
+
+signal nota(poder: int, calidad: int, indice: int)  # cada tecla acertada
+signal cerrada(poder: int, calidad: int)  # cadena completa
+signal lanzado(cadena: Array, potencia: float, calidad: int, abierta: bool)
+signal pifia(cadena: Array, motivo: String)
+signal pulso(fuerte: bool)
+signal llena
+
+enum { MAL, BIEN, PERFECTO }
+enum { TOCAR, SOLTAR }
+
+## Las notas de cada poder después de la primera: [en qué pulso, qué hay que hacer].
+const FIGURAS: Array[Array] = [
+	[],  # fuego: un toque
+	[[1.0, SOLTAR]],  # viento: mantener un pulso
+	[[0.5, TOCAR], [1.5, SOLTAR]],  # telequinesis: toque y mantener
+	[[0.5, TOCAR], [1.0, TOCAR]],  # rayo: tres rápidos
+	[[1.0, TOCAR]]]  # piedra: dos pesados
+
+const PULSOS_DE_ESPERA := 3  # pulsos que aguanta la cadena sin que hagas nada
+const PERIODO := 0.85
+const PERIODO_MENOS := 0.06  # cada cadena acelera el ritmo
+const PERIODO_MINIMO := 0.45
+const CASTIGO_ABIERTA := 0.5  # lo que queda de la potencia si se lanza con una abierta
+const MARGEN_PERFECTO := 0.10  # fracción del período, para cada lado
+const MARGEN_BIEN := 0.25
+
+var limite := 0  # cuántas cadenas como mucho (0 = sin límite)
+var cadena: Array[int] = []  # el poder de cada cadena cerrada
+var calidades: Array[int] = []
+var suma := 0.0
+var tiempo := 0.0  # desde el último pulso cumplido
+var racha := 0  # hechizos seguidos sin perder el ritmo
+var espera_racha := -1.0  # tiempo desde el último lanzamiento a ritmo (-1 = no hay)
+var figura := -1  # poder que se está tocando (-1 = ninguno)
+var indice := 0  # qué nota de la figura viene
+var _puntos: Array[int] = []
+
+
+## Todo lo que hace falta para dibujarlo en otra máquina.
+func foto() -> Array:
+	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha]
+
+
+func copiar(f: Array) -> void:
+	cadena.assign(f[0])
+	calidades.assign(f[1])
+	figura = f[2]
+	indice = f[3]
+	tiempo = f[4]
+	espera_racha = f[5]
+	racha = f[6]
+	if figura != -1 and indice >= FIGURAS[figura].size():  # justo la terminó
+		figura = -1
+
+
+## El de un amigo sólo deja correr el tiempo: los aciertos y las pifias los cuenta su máquina.
+func seguir(delta: float) -> void:
+	if activo():
+		tiempo += delta
+	if espera_racha >= 0.0:
+		espera_racha += delta
+
+
+func activo() -> bool:
+	return figura != -1 or not cadena.is_empty()
+
+
+func periodo() -> float:
+	return maxf(PERIODO_MINIMO, PERIODO - PERIODO_MENOS * maxi(1, cadena.size() + (1 if figura != -1 else 0)))
+
+
+func completo() -> bool:
+	return limite > 0 and cadena.size() >= limite
+
+
+func calidad_de(t: float) -> int:
+	var n := maxf(1.0, roundf(t / periodo()))
+	return _calificar(t / periodo() - n, MARGEN_BIEN)
+
+
+func _calificar(error: float, margen: float) -> int:
+	if absf(error) <= MARGEN_PERFECTO:
+		return PERFECTO
+	return BIEN if absf(error) <= margen else MAL
+
+
+## Qué tan bien saldría apretar ahora mismo.
+func ahora() -> int:
+	if figura != -1:
+		var cuando: float = FIGURAS[figura][indice][0]
+		return _calificar(tiempo / periodo() - cuando, MARGEN_BIEN)
+	return calidad_de(tiempo if activo() else maxf(0.0, espera_racha))
+
+
+## Las notas que vienen: [cuánto falta en pulsos, TOCAR o SOLTAR]. En medio de una figura, sólo las suyas.
+func proximas() -> Array:
+	var res := []
+	var t := (tiempo if activo() else espera_racha) / periodo()
+	if figura != -1:
+		var notas := FIGURAS[figura]
+		for i in range(indice, notas.size()):
+			res.append([notas[i][0] - t, notas[i][1]])
+	else:
+		var n := maxf(1.0, ceilf(t - MARGEN_BIEN))
+		res.append([n - t, TOCAR])
+		res.append([n + 1.0 - t, TOCAR])
+	return res
+
+
+## De 0 a 1, cuánto va de la nota que se está manteniendo (-1 si no hay).
+func mantenido() -> float:
+	if figura == -1 or FIGURAS[figura][indice][1] != SOLTAR:
+		return -1.0
+	var desde: float = FIGURAS[figura][indice - 1][0] if indice > 0 else 0.0
+	var hasta: float = FIGURAS[figura][indice][0]
+	return clampf((tiempo / periodo() - desde) / (hasta - desde), 0.0, 1.0)
+
+
+func avanzar(delta: float) -> void:
+	if espera_racha >= 0.0:
+		espera_racha += delta
+		if espera_racha > periodo() * (1.0 + MARGEN_BIEN):
+			espera_racha = -1.0
+			racha = 0
+	if not activo():
+		return
+	var medio := periodo() * 0.5
+	var antes := floorf(tiempo / medio)
+	tiempo += delta
+	if floorf(tiempo / medio) > antes:
+		pulso.emit(posmod(int(floorf(tiempo / medio)), 2) == 0)
+	if figura != -1:
+		var n: Array = FIGURAS[figura][indice]
+		if tiempo / periodo() > n[0] + MARGEN_BIEN:
+			_fallar("No soltaste a tiempo" if n[1] == SOLTAR else "Se te pasó")
+	elif tiempo > periodo() * (PULSOS_DE_ESPERA + MARGEN_BIEN):
+		_fallar("Se te fue de las manos")
+
+
+func presionar(poder: int) -> void:
+	if figura != -1:
+		if poder != figura:
+			_fallar("Tecla equivocada")
+		elif FIGURAS[figura][indice][1] == TOCAR:
+			_juzgar()
+		return
+	var calidad := BIEN
+	if cadena.is_empty():
+		if espera_racha >= 0.0 and calidad_de(espera_racha) != MAL:
+			racha += 1
+			calidad = calidad_de(espera_racha)
+		else:
+			racha = 0
+		espera_racha = -1.0
+		tiempo = 0.0
+	elif completo():
+		llena.emit()
+		return
+	else:
+		calidad = calidad_de(tiempo)
+		if calidad == MAL:
+			_fallar("Muy pronto" if tiempo < periodo() else "A destiempo")
+			return
+		# El pulso manda, no el dedo: así el ritmo no se corre.
+		tiempo -= maxf(1.0, roundf(tiempo / periodo())) * periodo()
+	figura = poder
+	indice = 0
+	_puntos = [calidad]
+	nota.emit(poder, calidad, 0)
+	if FIGURAS[poder].is_empty():
+		_completar(0.0)
+
+
+func soltar(poder: int) -> void:
+	if figura != -1 and poder == figura and FIGURAS[figura][indice][1] == SOLTAR:
+		_juzgar()
+
+
+func _juzgar() -> void:
+	var calidad := ahora()
+	if calidad == MAL:
+		_fallar("Soltaste antes" if FIGURAS[figura][indice][1] == SOLTAR else "Muy pronto")
+		return
+	_puntos.append(calidad)
+	indice += 1
+	nota.emit(figura, calidad, indice)
+	if indice >= FIGURAS[figura].size():
+		_completar(FIGURAS[figura][-1][0] * periodo())
+
+
+func _completar(dura: float) -> void:
+	var poder := figura
+	var total := 0.0
+	for p in _puntos:
+		total += 1.6 if p == PERFECTO else 1.0
+	# Las figuras largas son más difíciles y valen más.
+	suma += total / _puntos.size() * (1.0 + 0.15 * FIGURAS[poder].size())
+	var calidad: int = _puntos.min()
+	cadena.append(poder)
+	calidades.append(calidad)
+	figura = -1
+	tiempo -= dura
+	cerrada.emit(poder, calidad)
+
+
+## A ritmo pega más y deja seguir la racha. Con una cadena abierta se pierde esa y la mitad de la
+## potencia de las demás; si era la única, es pifia.
+func lanzar() -> void:
+	if not activo():
+		return
+	if cadena.is_empty():
+		_fallar("No la cerraste")
+		return
+	var abierta := figura != -1
+	var calidad := MAL if abierta else calidad_de(tiempo)
+	if calidad == MAL:
+		racha = 0
+	var potencia: float = suma * [1.0, 1.1, 1.35][calidad] * (1.0 + 0.2 * mini(racha, 5))
+	if abierta:
+		potencia *= CASTIGO_ABIERTA
+	var c := cadena.duplicate()
+	_vaciar()
+	espera_racha = 0.0 if calidad != MAL else -1.0
+	lanzado.emit(c, potencia, calidad, abierta)
+
+
+func _fallar(motivo: String) -> void:
+	var c := cadena.duplicate()
+	if figura != -1:
+		c.append(figura)
+	_vaciar()
+	racha = 0
+	espera_racha = -1.0
+	pifia.emit(c, motivo)
+
+
+func _vaciar() -> void:
+	cadena.clear()
+	calidades.clear()
+	figura = -1
+	indice = 0
+	suma = 0.0
+	tiempo = 0.0

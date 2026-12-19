@@ -1,0 +1,305 @@
+class_name Mago
+extends MagoCuerpo
+## Un jugador. El mío camina adonde hago clic derecho y encadena poderes con las teclas; el de un
+## amigo repite lo que cuenta su máquina (`suceso` y `recibir_estado`).
+
+const RAPIDEZ := 6.0
+
+var es_mio := true
+var quien := 1  # qué jugador es
+var nombre := ""
+var mira := Vector3.ZERO  # dónde apunta en el piso
+var agarra := false  # tiene apretado el clic
+var sosteniendo := PackedInt32Array()  # lo que lleva con la mente
+var _mira_meta := Vector3.ZERO
+var _copia := Copia.new()
+var _tirados := 0
+var conjuro := Conjuro.new()
+var destino := Vector3.ZERO
+var bloqueo := 0.0  # aturdido después de una pifia
+var _orbes := Node3D.new()
+var circulo := Circulo.new()
+var _luz := OmniLight3D.new()
+var _zumbido: AudioStreamPlayer
+
+
+func _ready() -> void:
+	armar_mago()
+	roce = 22.0
+	add_child(_orbes)
+	_luz.position.y = 1.4
+	_luz.omni_range = 7.0
+	_luz.light_energy = 0.0
+	add_child(_luz)
+	add_child(circulo)
+	destino = global_position
+	circulo.opaco = 1.0 if es_mio else 0.45
+	if not es_mio:
+		return
+	conjuro.nota.connect(_al_tocar)
+	conjuro.cerrada.connect(_al_sumar)
+	conjuro.lanzado.connect(_al_lanzar)
+	conjuro.pifia.connect(_al_pifiar)
+	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
+	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("¡No entran más cadenas, lanzá!", Color.YELLOW))
+
+
+## Lo de un amigo se oye más bajo, para no taparte el ritmo.
+func sonar(cual: String, tono: float, volumen: float) -> void:
+	Juego.actual.sonidos.tocar(cual, tono, volumen if es_mio else volumen - 9.0)
+
+
+func sacudir(cuanto: float) -> void:
+	Juego.actual.efectos.sacudir(cuanto if es_mio else cuanto * 0.3)
+
+
+func decir(texto: String, color: Color, fuerza := 1) -> void:
+	if es_mio:
+		Juego.actual.hud.decir(texto, color, fuerza)
+
+
+func empujar(impulso: Vector3) -> void:
+	if es_mio:
+		super(impulso)
+
+
+# --- Para las otras máquinas -------------------------------------------------
+
+func estado() -> Array:
+	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra)
+	return [global_position, rotation.y, andar, mira, como, conjuro.foto()]
+
+
+func recibir_estado(d: Array) -> void:
+	_copia.poner(d[0], Quaternion(Vector3.UP, d[1]))
+	andar = d[2]
+	_mira_meta = d[3]
+	caido = 0.3 if d[4] & 1 else 0.0
+	volando = d[4] & 2 != 0
+	agarra = d[4] & 4 != 0
+	conjuro.copiar(d[5])
+
+
+## Lo que le pasó al mago de un amigo, con cómo tenía el conjuro en ese momento.
+func suceso(que: String, d: Array) -> void:
+	conjuro.copiar(d[0])
+	match que:
+		"nota":
+			_al_tocar(d[1], d[2], d[3])
+		"cerrada":
+			_al_sumar(d[1], d[2])
+		"pifia":
+			_al_pifiar(Array(d[1]), "")
+		"lanza":
+			agarra = true
+			mira = d[5]
+			_mira_meta = mira
+			_tirar(Array(d[1]), d[2], d[3], d[4], d[5], d[6])
+
+
+func _seguir_copia(delta: float) -> void:
+	mira = mira.lerp(_mira_meta, minf(1.0, 25.0 * delta))
+	if not _copia.vacia():
+		var antes := global_position
+		global_transform = _copia.leer()
+		velocity = velocity.lerp((global_position - antes) / delta, 0.3)
+	_animar(delta)
+	_gotear(delta)
+
+
+# --- Conjurar ----------------------------------------------------------------
+
+func mano() -> Vector3:
+	return global_position + Vector3.UP * (1.25 + altura) - global_basis.z * 0.7
+
+
+func apretar_poder(poder: int) -> void:
+	if not muerto and bloqueo <= 0.0:
+		conjuro.presionar(poder)
+
+
+func soltar_poder(poder: int) -> void:
+	if not muerto:
+		conjuro.soltar(poder)
+
+
+func apretar_lanzar() -> void:
+	if not muerto and bloqueo <= 0.0:
+		conjuro.lanzar()
+
+
+func _process(delta: float) -> void:
+	bloqueo -= delta
+	if es_mio:
+		conjuro.avanzar(delta)
+		mira = Juego.actual.cursor()
+		agarra = Juego.actual.agarre_apretado()
+	else:
+		conjuro.seguir(delta)
+	circulo.actualizar(conjuro, global_position, delta)
+	# Los poderes cargados giran alrededor, cada vez más rápido y más inestables.
+	var n := conjuro.cadena.size()
+	var espera := conjuro.tiempo / conjuro.periodo() if conjuro.figura == -1 else 0.0
+	if es_mio:
+		Juego.actual.sonidos.cargar(n + (0.5 if conjuro.figura != -1 else 0.0), delta)
+	# Lo que se mantiene zumba y junta luz.
+	var mantiene := conjuro.mantenido()
+	if mantiene < 0.0 and _zumbido != null:
+		_zumbido.stop()
+		_zumbido = null
+	elif mantiene >= 0.0 and _zumbido == null and es_mio:
+		_zumbido = Juego.actual.sonidos.tocar("zumbido", 0.85 if conjuro.figura == Poderes.TELEQUINESIS else 1.1, -7.0)
+	_orbes.rotation.y += delta * (2.0 + mini(n, 8) * 1.3)
+	var i := 0
+	for o: Node3D in _orbes.get_children():
+		if o.is_queued_for_deletion():
+			continue
+		var a := TAU * i / maxi(1, n)
+		var tiembla := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 0.12 * maxf(0.0, espera - 1.0)
+		var lugar := Vector3(cos(a) * 0.95, 1.15 + altura + sin(_orbes.rotation.y * 2.0 + i) * 0.12, sin(a) * 0.95)
+		o.position = o.position.lerp(lugar + tiembla, minf(1.0, 14.0 * delta))
+		i += 1
+	_luz.position.y = 1.4 + altura
+	_luz.light_energy = move_toward(_luz.light_energy, n * 0.7 + maxf(0.0, mantiene) * 4.0, delta * 12.0)
+	pose = move_toward(pose, 1.5 if mantiene >= 0.0 else (0.75 * (1.0 - clampf(altura * 3.0, 0.0, 1.0)) if conjuro.activo() else 0.0), delta * 5.0)
+
+
+func _physics_process(delta: float) -> void:
+	if not muerto:
+		# Sostener algo con la mente también lo despega un poco.
+		cadenas = maxi(conjuro.cadena.size(), 0 if sosteniendo.is_empty() else 2)
+		if es_mio:
+			_moverse(delta)
+		else:
+			_seguir_copia(delta)
+	flamear(delta)
+
+
+func _moverse(delta: float) -> void:
+	var falta := destino - global_position
+	falta.y = 0.0
+	andar = Vector3.ZERO
+	if falta.length() > 0.15 and bloqueo <= 0.0:
+		# Una cadena grande pesa.
+		var rapidez := RAPIDEZ * maxf(0.5, 1.0 - 0.09 * conjuro.cadena.size())
+		andar = falta.normalized() * minf(rapidez, falta.length() / delta)
+	if conjuro.activo() or not sosteniendo.is_empty():
+		mirar(mira - global_position, minf(1.0, 14.0 * delta))
+	elif andar != Vector3.ZERO:
+		mirar(andar, minf(1.0, 14.0 * delta))
+	mover(delta)
+	# Lejos del borde, para que el muro no tape el círculo.
+	var l := Juego.LADO / 2.0 - 2.6
+	global_position = Vector3(clampf(global_position.x, -l, l), global_position.y, clampf(global_position.z, -l, l))
+	if caido > 0.0:
+		destino = global_position
+
+
+## Cada tecla acertada: nota, golpe de luz y un soplo de ese poder.
+func _al_tocar(poder: int, calidad: int, indice: int) -> void:
+	if es_mio:
+		Red.contar("nota", [conjuro.foto(), poder, calidad, indice])
+	var j := Juego.actual
+	var color: Color = Poderes.COLORES[poder]
+	var n := mini(conjuro.cadena.size(), 8)
+	var perfecto := calidad == Conjuro.PERFECTO
+	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
+	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2][indice]
+	sonar("nota", tono, -5.0 + n * 0.5)
+	sonar(["fuego", "viento", "tele", "rayo", "golpe"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
+	if perfecto:
+		sonar("perfecto", tono, -7.0)
+	circulo.golpear(color, perfecto)
+	tenir(color)
+	# Cada tecla es un golpe de aire desde el piso.
+	soplar(Vector3.UP * 0.9 + global_basis.z * (1.5 + mini(n, 5) * 0.4) + Vector3(randf() - 0.5, 0, randf() - 0.5) * (1.5 + n * 0.5))
+	_luz.light_color = color
+	_luz.light_energy = 2.5 + n + (2.0 if perfecto else 0.0)
+	j.efectos.brote(poder, mano(), 4 + n * 2 + (3 if perfecto else 0), 2.0 + n * 0.5, 0.35 + n * 0.05, 0.35)
+	sacudir(0.04 + n * 0.03 + (0.05 if perfecto else 0.0))
+	pose = 1.1
+	if conjuro.racha > 0 and n == 0 and indice == 0:
+		decir("racha x%d" % conjuro.racha, Color(1, 0.85, 0.3))
+
+
+## Cadena cerrada: el poder queda girando alrededor.
+func _al_sumar(poder: int, calidad: int) -> void:
+	if es_mio:
+		Red.contar("cerrada", [conjuro.foto(), poder, calidad])
+	var n := conjuro.cadena.size()
+	var perfecto := calidad == Conjuro.PERFECTO
+	var o := Efectos.nucleo(poder, 0.17 if perfecto else 0.12)
+	_orbes.add_child(o)
+	o.global_position = mano()
+	Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[poder], 1.0 + n * 0.4, 0.3, 0.12 + n * 0.05)
+
+
+func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool) -> void:
+	mira = Juego.actual.cursor()
+	_tirados += 1
+	var hechizo := quien * 100000 + _tirados
+	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo])
+	_tirar(cadena, potencia, calidad, abierta, mira, hechizo)
+
+
+func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde: Vector3, hechizo: int) -> void:
+	_vaciar_orbes()
+	mirar(adonde - global_position)
+	pose = 1.4
+	patear(potencia)
+	if abierta:
+		decir("Cadena abierta: salió a medias", Color(1, 0.6, 0.35))
+		sonar("puf", 0.8, -4.0)
+		Juego.actual.efectos.humo(mano(), 8, 0.6)
+	if calidad == Conjuro.PERFECTO:
+		sonar("perfecto", 0.75, -3.0)
+		circulo.golpear(Poderes.COLORES[cadena[0]], true)
+	Juego.actual.hechizos.lanzar(self, cadena, potencia, adonde, hechizo)
+
+
+## La pifia crece con lo que tenías cargado: de un puf a quedar en pedazos.
+func _al_pifiar(cadena: Array, motivo: String) -> void:
+	if es_mio:
+		Red.contar("pifia", [conjuro.foto(), PackedInt32Array(cadena)])
+	var j := Juego.actual
+	var n := mini(cadena.size(), 10)
+	var aqui := global_position + Vector3.UP
+	_vaciar_orbes()
+	bloqueo = 0.35 + 0.2 * mini(n, 5)
+	destino = global_position
+	var grito: String = ["Puf… ", "¡Pifia! ", "¡PIFIA! ", "¡DESASTRE! ", "¡CATÁSTROFE! "][mini(n, 5) - 1]
+	decir(grito + motivo, Color(1, 0.35, 0.3), mini(n, 6))
+	sonar("puf", 1.1 - mini(n, 6) * 0.08, -2.0)
+	circulo.romper()
+	j.efectos.humo(mano(), 5 + n * 4, 0.5 + n * 0.25)
+	if n == 1:
+		j.efectos.apagon(mano(), cadena[0])
+		return
+	var atras := global_basis.z
+	if n >= 4:
+		desarmar(Vector3.UP * 3.0, 5.0 + mini(n, 7))
+		j.hechizos.impacto(aqui, cadena, n * 1.5, quien, true)
+		await get_tree().create_timer(2.4).timeout
+		rearmar()
+		destino = global_position
+		bloqueo = 0.0
+		j.efectos.brote(Poderes.TELEQUINESIS, aqui, 24, 5.0, 0.6, 0.6)
+		return
+	j.hechizos.impacto(mano(), cadena, n * 0.7, quien, true)
+	empujar(atras * (5.0 + n * 2.5) + Vector3.UP * 2.0 * n)
+	caido = 0.5 * n
+	arrancar("brazo_d", atras * 3.0 + Vector3(randf_range(-4, 4), 8, randf_range(-3, 3)))
+	if n == 3:
+		arrancar("brazo_i", atras * 4.0 + Vector3(randf_range(-5, 5), 9, randf_range(-4, 4)))
+	await get_tree().create_timer(3.5).timeout
+	if muerto:
+		return
+	for b: String in ["brazo_d", "brazo_i"]:
+		if not tiene(b):
+			reponer(b)
+			j.efectos.brote(Poderes.TELEQUINESIS, partes[b].global_position, 10, 2.0, 0.4, 0.4)
+
+
+func _vaciar_orbes() -> void:
+	for o in _orbes.get_children():
+		o.queue_free()

@@ -1,0 +1,4 @@
+GodotSteam (https://godotsteam.com), el complemento que conecta el motor con Steam: sólo la parte de Windows de 64
+bits, copiada el 06/12/2026 de la que ya usa el dios del juego en su otro proyecto. Trae el singleton `Steam` y
+`SteamMultiplayerPeer`. Lo usa game/net/session.gd para abrir la partida con un código y unirse sin abrir puertos.
+Para otra plataforma hay que sumar su carpeta y sus líneas en godotsteam.gdextension.
