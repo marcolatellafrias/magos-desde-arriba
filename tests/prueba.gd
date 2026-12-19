@@ -186,7 +186,8 @@ func correr() -> void:
 	ver(c.cadena.size() == 3, "con límite no entra la cuarta")
 	await clic(); await esperar(1.0)
 	c.limite = 0
-	# caminar
+	# caminar, sin rocas en el medio
+	for o in j.cosas.values(): if o.mass > 2.5: o.quitar()
 	j.mago.destino = Vector3(-3, 0, 3)
 	await esperar(2.5)
 	if j.mago.global_position.distance_to(Vector3(-3, 0, 3)) >= 0.4:

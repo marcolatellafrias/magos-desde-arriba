@@ -1,23 +1,39 @@
 class_name Poderes
 extends RefCounted
-## Los elementos, y cómo se lee una cadena: el primero da la forma, los demás la modifican, y
+## Los elementos, de dos clases. Los ATAQUES se mezclan entre ellos. Las AYUDAS no se mezclan con
+## nada: encadenar más de la misma la hace más grande o más larga.
+## Cómo se lee una cadena de ataques: el primero da la forma, los demás la modifican, y
 ## cada vez que se vuelve al primero empieza otro golpe. FFF VV = una grande y rápida;
 ## FV FV FV = tres chicas y rápidas, una atrás de la otra.
 
-enum { FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, ECO, PORTAL, HIELO }
-const CANTIDAD := 8
+enum { FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, ECO, PORTAL, HIELO, TIEMPO, VIDA }
+const CANTIDAD := 10
+const ATAQUES := 5  # los primeros; de ahí en adelante, ayudas
+const REPUESTOS := [FUEGO, HIELO, TIEMPO, VIENTO, RAYO, VIDA, PIEDRA, PORTAL, TELEQUINESIS, ECO]  # en qué orden se reparten
 
 const TECLAS := [KEY_Q, KEY_W, KEY_E]  # los lugares de la varita
 const LETRAS := ["Q", "W", "E"]
-const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "Portal", "Hielo"]
-const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae donde apuntás", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso"]
-const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "una copia más", "el próximo sale de ahí", "enfría hasta congelar"]
-const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared"]
-const EFECTO := ["quema", "veloz", "dobla", "salta", "pesa", "copias", "portal", "enfría"]
+const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "Portal", "Hielo", "Tiempo", "Vida"]
+const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae donde apuntás", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive"]
+const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "un doble más", "más duran", "más ancha", "más dura", "más vida"]
+const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared", "tiempo", "vida"]
+const EFECTO := ["quema", "veloz", "dobla", "salta", "pesa"]
 const COLORES := [
 	Color(1.0, 0.42, 0.1), Color(0.65, 1.0, 0.85), Color(0.75, 0.4, 1.0),
 	Color(0.4, 0.75, 1.0), Color(0.8, 0.62, 0.42), Color(0.95, 0.5, 0.75),
-	Color(0.2, 0.9, 0.55), Color(0.8, 0.93, 1.0)]
+	Color(0.2, 0.9, 0.55), Color(0.8, 0.93, 1.0),
+	Color(1.0, 0.82, 0.3), Color(0.65, 1.0, 0.25)]
+
+
+static func es_ayuda(p: int) -> bool:
+	return p >= ATAQUES
+
+
+## Si ese elemento puede seguir esa cadena.
+static func se_mezcla(cadena: Array, p: int) -> bool:
+	if cadena.is_empty() or p == cadena[0]:
+		return true
+	return not es_ayuda(cadena[0]) and not es_ayuda(p)
 
 
 ## Cuántas veces está cada elemento.
@@ -44,7 +60,7 @@ static func golpes(cadena: Array) -> Array:
 static func leer(golpe: Array) -> String:
 	var c := contar(golpe)
 	var partes := PackedStringArray(["%s %d" % [FORMA[golpe[0]], c[golpe[0]]]])
-	for p in CANTIDAD:
+	for p in ATAQUES:
 		if p != golpe[0] and c[p] > 0:
 			partes.append("%s %d" % [EFECTO[p], c[p]])
 	return " · ".join(partes)

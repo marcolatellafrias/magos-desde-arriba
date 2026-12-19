@@ -3,8 +3,6 @@ extends Node3D
 ## La bola de fuego, con todo lo que le cambiaron: vuela, dobla, atraviesa, cruza puertas y estalla.
 
 var golpe: Golpe
-var resto := []  # los golpes que salen por el portal que abre al estallar
-var factor := 1.0
 var quien := 1
 var hechizo := 0  # con qué número lo conocen todos
 var direccion := Vector3.FORWARD
@@ -91,7 +89,7 @@ func _choca() -> bool:
 	consulta.transform = Transform3D(Basis(), global_position + Vector3.UP * 0.7)
 	var no: Array[RID] = _pasados.duplicate()
 	for m: Mago in Juego.actual.magos.values():
-		if m.quien == quien or not Red.fuego_amigo:
+		if m.quien == quien or not Red.se_lastiman():
 			no.append(m.get_rid())
 	consulta.exclude = no
 	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(consulta, 6):
@@ -108,7 +106,7 @@ func _choca() -> bool:
 func _llegar() -> void:
 	_trazar()
 	if Red.manda():
-		Juego.actual.hechizos.impacto(global_position, golpe, quien, hechizo, direccion, resto, factor)
+		Juego.actual.hechizos.impacto(global_position, golpe, quien, hechizo, direccion)
 		queue_free()
 	else:
 		# Acá ya chocó: se esconde hasta que el que manda diga dónde estalla.

@@ -56,6 +56,21 @@ func _ready() -> void:
 	_tono("hielo", 0.7, func(t: float) -> float:
 		var cruje := _ruido() * exp(-t * 26.0) * 0.6 + _ruido() * exp(-absf(t - 0.09) * 70.0) * 0.35
 		return cruje + (_s(1130, t) + 0.7 * _s(1687, t) + 0.5 * _s(2411, t)) * exp(-t * 13.0) * 0.16 + _s(70, t) * exp(-t * 14.0) * 0.4)
+	# El tiempo es un reloj grande; la vida, dos latidos y un coro.
+	_tono("tiempo", 0.9, func(t: float) -> float:
+		var res := 0.0
+		for i in 2:
+			var u := t - i * 0.2
+			if u > 0.0:
+				res += (_ruido() * exp(-u * 220.0) + _s([520.0, 410.0][i], u) * exp(-u * 45.0) + 0.5 * _s(104, u) * exp(-u * 8.0)) * 0.6
+		return res)
+	_tono("vida", 1.4, func(t: float) -> float:
+		var res := (_s(196, t) + 0.8 * _s(247, t) + 0.7 * _s(294.5, t) + 0.4 * _s(392.6, t)) * minf(1.0, t * 5.0) * exp(-t * 2.4) * 0.2
+		for i in 2:
+			var u := t - i * 0.17
+			if u > 0.0:
+				res += _s(55, u) * exp(-u * 16.0) * 0.7
+		return res)
 	_filtrado("chof", 0.22, 0.4, 16.0, 45.0)
 	_filtrado("golpe", 0.35, 0.08, 12.0, 46.0)
 	_filtrado("explosion", 2.2, 0.11, 2.3, 36.0)

@@ -15,7 +15,7 @@ func golpes(ps: Array) -> Array: return load("res://scripts/poderes.gd").golpes(
 func puestos(q: String) -> Array: return get_nodes_in_group(q)
 ## Vuelve todo a su lugar, con un solo dummy en (0, 0, -3) y el mago en (0, 0, 5).
 func limpio() -> void:
-	for q in ["orbe", "doble", "puertas", "muro"]:
+	for q in ["orbe", "doble", "puertas", "muro", "dardo"]:
 		for n in puestos(q): n.queue_free()
 	for c in j.cosas.values():
 		if is_instance_valid(c) and c.get("mass") != null: c.quitar()
@@ -65,43 +65,21 @@ func correr() -> void:
 		await esperar(1.8)
 		pegan.append(10000.0 - d.vida)
 	ver(pegan[0] > 40 and pegan[1] > 40 and pegan[0] / pegan[1] < 2.2 and pegan[1] / pegan[0] < 2.2, "partir y concentrar pegan parecido: %s" % [pegan])
+	# dos clases
+	var Po = load("res://scripts/poderes.gd")
+	ver(Po.se_mezcla([F, V], R) and not Po.se_mezcla([F], H) and not Po.se_mezcla([H], V) and not Po.se_mezcla([H], O) and Po.se_mezcla([H], H), "ataques con ataques; ayudas, solas")
 	await limpio()
-	tirar([F, E, E, E]); await physics_frame; await physics_frame
-	ver(puestos("orbe").size() == 4, "tres ecos, cuatro bolas: %d" % puestos("orbe").size())
-	await esperar(0.15); await foto("m_ecos")
-	# portal: lo que sigue sale de donde pegó
-	await limpio()
-	var sale := []
-	var mira_orbes := func():
-		for o in puestos("orbe"): if not o in sale: sale.append(o); print("   orbe sale de ", o.global_position, " a ", o.direccion)
-	physics_frame.connect(mira_orbes)
-	j.dummies[1].set_physics_process(true); j.dummies[1].global_position = Vector3(6, 0, -5)
-	tirar([F, O, O, F, F])
-	await esperar(0.65); await foto("m_portal"); await esperar(0.2); await foto("m_portal2")
-	await esperar(0.8)
-	physics_frame.disconnect(mira_orbes)
-	ver(sale.size() == 3, "una bola y dos salidas: %d" % sale.size())
-	ver(j.dummies[1].muerto or j.dummies[1].vida < 100, "le pega al de al lado")
-	# hielo: enfría y congela
-	await limpio()
-	d.vida = 1000.0
-	tirar([F, H]); await esperar(0.7)
-	ver(d.frio > 0.1 and d.congelado <= 0.0, "un hielo enfría: %.2f" % d.frio)
-	await limpio()
-	d.vida = 1000.0; d.frio = 0.0
-	tirar([F, H, H, H]); await esperar(0.7)
-	ver(d.congelado > 0.0, "tres congelan"); await foto("m_congelado")
+	await figura(F); await hasta_pulso(); await tecla(H); await tecla(H, false)
+	ver(j.mago.conjuro.cadena == [F] and j.mago.conjuro.figura == -1, "lo que no se mezcla no entra ni castiga")
+	await foto("m_no_va")
 	# pared
 	await limpio()
 	j.cursor_forzado = Vector3(0, 0, 1); tirar([H, H, H])
-	await esperar(0.4); ver(puestos("muro").size() == 1, "hay pared"); await foto("m_pared")
+	await esperar(0.4); ver(puestos("muro").size() == 1 and puestos("muro")[0].ancho > 5.0, "una pared sola, más ancha"); await foto("m_pared")
 	j.cursor_forzado = Vector3(0, 0, -3); tirar([F]); await esperar(0.8)
 	ver(d.vida == 100.0, "la pared frena la bola")
-	await limpio()
-	j.cursor_forzado = Vector3(0, 0, 1); tirar([H, H, V, V]); await esperar(1.2)
-	var mz: float = puestos("muro")[0].global_position.z
-	ver(mz < -2.0, "con viento avanza hasta %.1f y lo empuja a %.1f" % [mz, d.global_position.z])
-	await foto("m_pared_avanza")
+	d.set_physics_process(false); d.global_position = Vector3(0, 0, 0); await esperar(2.2)
+	ver(d.frio > 0.4 or d.congelado > 0.0, "enfría al que se arrima: %.2f" % d.frio)
 	# puertas
 	await limpio()
 	j.cursor_forzado = Vector3(8, 0, -4); tirar([O, O]); await esperar(0.4); await foto("m_puertas")
@@ -117,32 +95,44 @@ func correr() -> void:
 	tirar([E, E]); await esperar(0.5); ver(puestos("doble").size() == 2, "dos dobles")
 	tirar([F]); await physics_frame; await physics_frame
 	ver(puestos("orbe").size() == 3, "tiran conmigo: %d" % puestos("orbe").size())
-	await esperar(0.12); await foto("m_dobles"); await esperar(0.8)
-	# todos con todos, y una cadena enorme
-	for a in 8:
-		for b in 8:
+	await esperar(0.8)
+	# tiempo: a un bicho lo frena, a mí me alarga el pulso
+	await limpio()
+	tirar([8]); await esperar(0.1)
+	ver(d.lento > 3.0, "frena al que apunto: %.1f s" % d.lento)
+	await limpio(); d.lento = 0.0
+	var c = j.mago.conjuro
+	await figura(F)
+	var fase: float = c.tiempo / c.periodo(); var antes: float = c.periodo()
+	j.cursor_forzado = Vector3(0, 0, 9); tirar([8])
+	ver(absf(c.periodo() / antes - 1.6) < 0.01 and absf(c.tiempo / c.periodo() - fase) < 0.05, "el pulso se alarga sin correrse")
+	await foto("m_tiempo"); c.cortar(); c.demorar(1.0); j.mago.tiempo_extra = 0.0
+	# vida
+	await limpio()
+	j.mago.vida = 30.0; j.mago.arrancar("brazo_i", Vector3.UP); tirar([9, 9]); await esperar(0.1)
+	ver(j.mago.vida > 70.0 and j.mago.tiene("brazo_i"), "cura y vuelve a crecer: %.0f" % j.mago.vida)
+	j.mago.vida = 100.0
+	# todos con todos, y cadenas enormes
+	for a in 10:
+		for b in 5:
 			await limpio()
-			tirar([a, b, b, a])
+			tirar([a, b, b, a] if a < 5 else [a, a])
 			await esperar(0.35)
 			if a == T: j.hechizos.soltar(1)
 			await esperar(0.1)
-		print("   todas las de ", a, " nodos ", j.efectos.get_child_count())
-	await limpio()
-	var larga := []
-	for i in 40: larga.append([F, E, O, V][i % 4])
-	tirar(larga); var peor := 0.0; var ts := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - ts < 4000000:
-		var a := Time.get_ticks_usec(); await process_frame; peor = maxf(peor, (Time.get_ticks_usec() - a) / 1000.0)
-		if fotos and Time.get_ticks_usec() - ts > 900000 and apagar.is_empty(): apagar.append(1); await foto("m_larga")
-	ver(peor < 120.0, "cuarenta eslabones, peor cuadro %.0f ms" % peor)
-	await limpio()
-	var cien := []
-	for i in 100: cien.append(F if i < 30 else [V, E, O, H][i % 4])
-	tirar(cien); await esperar(3.0); ver(true, "cien eslabones no lo rompen")
-	# la varita y la barra
+	for caso in [[F, V, R], [P, F], [R, T], [V, F, P]]:
+		await limpio()
+		var larga := []
+		for i in 60: larga.append(caso[i % caso.size()])
+		tirar([E, E, E, E]); tirar(larga)
+		var peor := 0.0; var ts := Time.get_ticks_msec(); var max_o := 0; var total := {}
+		while Time.get_ticks_msec() - ts < 6000:
+			var a := Time.get_ticks_usec(); await process_frame; peor = maxf(peor, (Time.get_ticks_usec() - a) / 1000.0)
+			for o in puestos("orbe"): total[o.get_instance_id()] = true
+		ver(peor < 150.0 and total.size() <= 100, "60 eslabones de %s con cuatro dobles: %d bolas, peor cuadro %.0f ms" % [caso, total.size(), peor])
 	j.panel_varita.visible = true; await foto("m_varita"); j.panel_varita.visible = false
 	await limpio()
-	for p in [F, F, O, F, E]: await figura(p); await hasta_pulso()
-	await tecla(F); await foto("m_barra"); await clic(); await esperar(1.0)
+	for q in [F, F, V, F, R]: await figura(q); await hasta_pulso()
+	await foto("m_barra"); await clic(); await esperar(1.0)
 	print("fallas: ", fallas)
 	quit()

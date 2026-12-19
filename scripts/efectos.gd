@@ -269,6 +269,14 @@ static func materia(poder: int, cantidad: int, vida: float, tam: float) -> CPUPa
 			p.gravity = Vector3.DOWN * 5.0
 			p.angular_velocity_min = -300.0
 			p.angular_velocity_max = 300.0
+		Poderes.TIEMPO:  # arena de reloj
+			p = _emisor("gota", true, 1, cantidad, vida * 1.5, tam * 0.22, 0.6, [Color(1, 1, 0.8, 0.9), Color(c, 0.9), Color(0.7, 0.4, 0.1, 0)])
+			p.gravity = Vector3.DOWN * 1.5
+			p.tangential_accel_min = 5.0
+			p.tangential_accel_max = 9.0
+		Poderes.VIDA:
+			p = _emisor("brillo", true, 1, cantidad, vida * 1.4, tam * 0.55, 0.3, [Color(0.95, 1, 0.8, 0.9), Color(c, 0.8), Color(0.2, 0.5, 0.1, 0)])
+			p.gravity = Vector3.UP * 3.5
 		_:
 			p = _emisor("bocanada", false, 4, cantidad, vida * 1.3, tam * 1.1, 1.9, [Color(0.62, 0.52, 0.4, 0.75), Color(0.5, 0.42, 0.33, 0.5), Color(0.4, 0.35, 0.3, 0)])
 			p.anim_speed_min = 1.0
@@ -523,18 +531,22 @@ static func puerta(radio: float) -> Node3D:
 	return raiz
 
 
-## Se abre, larga lo que tenga que largar y se cierra.
-func abrir_puerta(donde: Vector3, segundos: float) -> void:
-	var p := puerta(0.95)
-	add_child(p)
-	p.global_position = donde
-	p.scale = Vector3.ONE * 0.05
-	brote(Poderes.PORTAL, donde, 18, 5.0, 0.6, 0.5)
-	var t := p.create_tween()
-	t.tween_property(p, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(segundos)
-	t.tween_property(p, "scale", Vector3.ONE * 0.05, 0.15)
-	t.tween_callback(p.queue_free)
+## Lo que queda de un mago caído, hasta que lo revivan.
+static func alma() -> Node3D:
+	var raiz := Node3D.new()
+	var bola := nucleo(Poderes.VIDA, 0.16)
+	bola.position.y = 1.1
+	raiz.add_child(bola)
+	var columna := estela(Poderes.VIDA, 0.5, 18)
+	columna.position.y = 0.3
+	raiz.add_child(columna)
+	var luz := OmniLight3D.new()
+	luz.light_color = Poderes.COLORES[Poderes.VIDA]
+	luz.light_energy = 2.0
+	luz.omni_range = 5.0
+	luz.position.y = 1.5
+	raiz.add_child(luz)
+	return raiz
 
 
 func rafaga(desde: Vector3, dir: Vector3, alcance: float, potencia: float) -> void:

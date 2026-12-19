@@ -9,7 +9,7 @@ const AMARILLO := Color(1, 0.85, 0.35)
 var ayuda := true
 var _textos: Array[Dictionary] = []
 var _numeros: Array[Dictionary] = []
-var _golpe_tecla: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _golpe_tecla: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _cierre := 0.0  # destello de la última cadena que se cerró
 var _fogonazo := Color(0, 0, 0, 0)
 var _fuente: Font
@@ -58,16 +58,28 @@ func _draw() -> void:
 	var centro := j.camara.unproject_position(j.mago.global_position + Vector3.UP * 0.9)
 	_poderes(j.mago.conjuro)
 	for m: Mago in j.magos.values():
+		if m.espera_vida:
+			var alli := j.camara.unproject_position(m.global_position + Vector3.UP * 2.2)
+			_centrado(alli, "Caíste" if m == j.mago else m.nombre + " cayó", 17, Poderes.COLORES[Poderes.VIDA])
+			_centrado(alli + Vector2(0, 19), "te tienen que revivir" if m == j.mago else "apuntale y lanzá Vida", 13, Color(1, 1, 1, 0.8))
 		if m.muerto:
 			continue
 		var alto := j.camara.unproject_position(m.global_position + Vector3.UP * (2.7 + m.altura))
-		if not m.es_mio:
+		if m != j.mago:
 			_centrado(alto, m.nombre, 15, Color(1, 1, 1, 0.8))
+		if m.conjuro.lento > 1.0:
+			_centrado(alto + Vector2(0, 28), "tiempo lento" + (" %d" % ceili(m.tiempo_extra) if m.es_mio else ""), 14, Poderes.COLORES[Poderes.TIEMPO])
 		if m.vida < Mago.VIDA_MAX:  # sólo si está lastimado
 			var queda := maxf(0.0, m.vida / Mago.VIDA_MAX)
 			draw_rect(Rect2(alto + Vector2(-27, 5), Vector2(54, 7)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(alto + Vector2(-26, 6), Vector2(52 * queda, 5)), Color(0.85, 0.15, 0.12).lerp(Color(0.45, 0.85, 0.4), queda))
-	if j.magos.size() > 1:
+	var o := j.oleadas
+	if o.activa:
+		var que := "empieza en %d" % ceili(o.calma) if Red.manda() and o.calma > 0.0 else "quedan %d" % o.quedan
+		_centrado(Vector2(size.x / 2.0, 66), "Ronda %d   ·   %s" % [o.ronda, que], 24, AMARILLO)
+	elif not ayuda:
+		_centrado(Vector2(size.x / 2.0, 66), "Enter: que vengan", 15, Color(1, 1, 1, 0.5))
+	if Red.jugadores.size() > 1:
 		var tabla := PackedStringArray()
 		for m: Mago in j.magos.values():
 			tabla.append("%s  %d" % [m.nombre, j.bajas.get(m.quien, 0)])
@@ -80,14 +92,16 @@ func _draw() -> void:
 		var salto: float = 1.0 + maxf(0.0, 0.15 - d.t) * 3.0
 		var y: float = centro.y - 130 - d.t * 25 - (_textos.size() - 1 - i) * 30
 		_centrado(Vector2(centro.x, y), d.texto, int(d.tam * salto), Color(d.color, clampf((1.3 - d.t) * 3.0, 0, 1)))
-	if ayuda:
-		var lineas := ["Clic derecho: caminar", "Q W E: los tres elementos de tu varita (Tab para cambiarlos)",
-			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar",
-			"Apretá cuando la línea entra en la franja de runas; si trae cola, mantené y soltá al final",
-			"Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"El primero da la forma. Los que siguen la modifican: cuantos más, más",
-			"Volver al primero empieza otro golpe: todos salen en el mismo hechizo",
-			"Telequinesis: dejá apretado el clic, revoleá y soltá", "L: hasta 3 cadenas o sin límite   ·   T: con o sin círculo   ·   H: esconder esto"]
+	if ayuda and not o.activa:
+		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
+			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
+			"Q W E: los elementos de tu varita (Tab para cambiarlos). Nadie repite los de otro",
+			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
+			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
+			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
+			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
+			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
+			"Telequinesis: dejá apretado el clic, revoleá y soltá", "T: con o sin círculo   ·   H: esconder esto"]
 		for i in lineas.size():
 			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
 
@@ -96,15 +110,16 @@ func _poderes(c: Conjuro) -> void:
 	var ancho := 218.0
 	var x0 := size.x / 2.0 - ancho * 1.5
 	var y := size.y - 92.0
-	for i in 3:
+	for i in Mago.varita.size():
 		var p: int = Mago.varita[i]
+		var va := c.figura != -1 or Poderes.se_mezcla(c.cadena, p)
 		var g := _golpe_tecla[p]
-		var color: Color = Poderes.COLORES[p]
+		var color: Color = Poderes.COLORES[p] if va else Color(0.35, 0.35, 0.4)
 		var caja := Rect2(x0 + i * ancho + 4, y - g * 12, ancho - 8, 78).grow(g * 5)
 		draw_rect(caja, Color(0.07, 0.07, 0.12, 0.85).lerp(color, g * 0.8))
 		draw_rect(caja, Color(color, 0.8), false, 2.0)
 		_texto(caja.position + Vector2(12, 33), Poderes.LETRAS[i], 28, color.lerp(Color.WHITE, g))
-		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE)
+		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE if va else Color(1, 1, 1, 0.4))
 		figura(self, caja.position + Vector2(ancho - 24, 6), p, c.indice if c.figura == p else -1)
 		_texto(caja.position + Vector2(12, 62), _que_haria(c.cadena, p), 14, Color(1, 1, 1, 0.8))
 	_cadenas(c, Vector2(size.x / 2.0, y - 62))
@@ -116,7 +131,9 @@ func _poderes(c: Conjuro) -> void:
 func _que_haria(cadena: Array, p: int) -> String:
 	if cadena.is_empty():
 		return Poderes.SOLO[p]
-	if p != cadena[0]:
+	if not Poderes.se_mezcla(cadena, p):
+		return "no se mezcla"
+	if Poderes.es_ayuda(p) or p != cadena[0]:
 		return "+ " + Poderes.SUMADO[p]
 	return "más grande" if cadena[-1] == p else "otro golpe"
 

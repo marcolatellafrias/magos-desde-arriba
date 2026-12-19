@@ -7,11 +7,18 @@ const RAPIDEZ := 6.0
 const VIDA_MAX := 100.0
 const CALMA := 4.0  # segundos sin que le peguen para empezar a curarse
 const CURA := 15.0  # por segundo
+const LENTO := 1.6  # cuánto se estira el pulso cuando le dan tiempo
 const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 
-static var varita: Array[int] = [Poderes.FUEGO, Poderes.ECO, Poderes.PORTAL]  # la mía; queda entre partidas
+static var varita: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO]  # la mía; queda entre partidas
 
-var es_mio := true
+var es_mio := true  # lo maneja esta máquina
+var bot := false  # …pero no yo
+var aspecto := 0
+var espera_vida := false  # cayó en una ronda: lo tienen que revivir
+var tiempo_extra := 0.0  # segundos que le quedan de pulso lento
+var _alma: Node3D
+var _reloj: CPUParticles3D
 var quien := 1  # qué jugador es
 var nombre := ""
 var mira := Vector3.ZERO  # dónde apunta en el piso
@@ -51,29 +58,42 @@ func _ready() -> void:
 	_llama.gravity = Vector3.UP * 5.0
 	_llama.emitting = false
 	add_child(_llama)
+	_reloj = Efectos.estela(Poderes.TIEMPO, 0.75, 26)
+	_reloj.position.y = 1.0
+	_reloj.emitting = false
+	add_child(_reloj)
 	destino = global_position
-	circulo.opaco = 1.0 if es_mio else 0.45
+	circulo.opaco = 1.0 if _soy_yo() else 0.45
 	if not es_mio:
 		return
 	conjuro.nota.connect(_al_tocar)
 	conjuro.cerrada.connect(_al_sumar)
 	conjuro.lanzado.connect(_al_lanzar)
 	conjuro.pifia.connect(_al_pifiar)
+	if bot:
+		return
+	conjuro.no_va.connect(func(poder: int) -> void:
+		sonar("chof", 0.7, -4.0)
+		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
 	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
 	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("¡No entran más cadenas, lanzá!", Color.YELLOW))
 
 
+func _soy_yo() -> bool:
+	return es_mio and not bot
+
+
 ## Lo de un amigo se oye más bajo, para no taparte el ritmo.
 func sonar(cual: String, tono: float, volumen: float) -> void:
-	Juego.actual.sonidos.tocar(cual, tono, volumen if es_mio else volumen - 9.0)
+	Juego.actual.sonidos.tocar(cual, tono, volumen if _soy_yo() else volumen - 9.0)
 
 
 func sacudir(cuanto: float) -> void:
-	Juego.actual.efectos.sacudir(cuanto if es_mio else cuanto * 0.3)
+	Juego.actual.efectos.sacudir(cuanto if _soy_yo() else cuanto * 0.3)
 
 
 func decir(texto: String, color: Color, fuerza := 1) -> void:
-	if es_mio:
+	if _soy_yo():
 		Juego.actual.hud.decir(texto, color, fuerza)
 
 
@@ -85,7 +105,7 @@ func empujar(impulso: Vector3) -> void:
 # --- Que le peguen -----------------------------------------------------------
 
 ## Llega en todas las máquinas; lo aplica la del golpeado.
-func recibir(dano: float, impulso: Vector3, de: int, quema: float, helada: float) -> void:
+func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
 	if muerto or _a_salvo > 0.0:
 		return
 	tirador = de
@@ -96,21 +116,17 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float, helada: float
 		return
 	_de = de
 	fuego = maxf(fuego, quema)
-	if congelado > 0.0 and dano >= 6.0:  # congelado se rompe
-		congelado = 0.01
-		dano *= 1.6
-	var antes := congelado
-	enfriar(helada)
 	if impulso.length() > 4.0:
 		_revoleado = 2.0
 	empujar(impulso)
 	if dano > 0.0:
 		_calma = 0.0
-		Juego.actual.hud.fogonazo(Color(0.8, 0.05, 0.05), 0.1 + dano * 0.006)
+		if _soy_yo():
+			Juego.actual.hud.fogonazo(Color(0.8, 0.05, 0.05), 0.1 + dano * 0.006)
 		sacudir(0.15 + dano * 0.008)
 		sonar("golpe", 0.8, -4.0)
 	# Un golpe que voltea, o uno fuerte, corta lo que estabas cargando.
-	if conjuro.activo() and (caido > 0.0 or dano >= 18.0 or (congelado > 0.0 and antes <= 0.0)):
+	if conjuro.activo() and (caido > 0.0 or dano >= 18.0):
 		conjuro.cortar()
 		_al_cortar()
 	_perder_vida(dano, impulso)
@@ -145,16 +161,57 @@ func _morir(impulso: Vector3, dispersion: float) -> void:
 	conjuro.cortar()
 	Red.contar("muere", [conjuro.foto(), impulso, dispersion, _de])
 	_caer(impulso, dispersion, _de)
+	if espera_vida:
+		return
 	await get_tree().create_timer(3.0).timeout
-	var lugar := Juego.actual.lugar_libre(self)
-	Red.contar("vuelve", [conjuro.foto(), lugar])
-	volver(lugar)
+	if muerto and not espera_vida:
+		var lugar := Juego.actual.lugar_libre(self)
+		Red.contar("vuelve", [conjuro.foto(), lugar, VIDA_MAX])
+		volver(lugar, VIDA_MAX)
+
+
+## Vuelve donde cayó, con lo que le dieron.
+func revivir(con: float) -> void:
+	if not es_mio or not espera_vida:
+		return
+	var lugar := global_position * Vector3(1, 0, 1) + Vector3.UP * 0.1
+	con = clampf(con, 10.0, VIDA_MAX)
+	Red.contar("vuelve", [conjuro.foto(), lugar, con])
+	volver(lugar, con)
+
+
+## Le llega una cura. Con cada cuarto le vuelve a crecer algo.
+func curar(cuanto: float) -> void:
+	if not es_mio or muerto:
+		return
+	fuego = 0.0
+	vida = minf(VIDA_MAX, vida + cuanto)
+	var faltan := MIEMBROS.filter(func(p: String) -> bool: return not tiene(p))
+	while faltan.size() > 4 - ceili(vida / 25.0):
+		var cual: String = faltan.pop_back()
+		Red.contar("crece", [conjuro.foto(), cual])
+		crecer(cual)
+
+
+## Un aliado le da tiempo: cada pulso dura más.
+func dar_tiempo(segundos: float) -> void:
+	if es_mio and not muerto:
+		tiempo_extra = maxf(tiempo_extra, segundos)
+		conjuro.demorar(LENTO)
+		decir("Tenés más tiempo: %d s" % roundi(segundos), Poderes.COLORES[Poderes.TIEMPO], 2)
 
 
 func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
 	_vaciar_orbes()
 	desarmar(impulso, dispersion)
 	fuego = 0.0
+	tiempo_extra = 0.0
+	conjuro.demorar(1.0)
+	espera_vida = Juego.actual.oleadas.activa
+	if espera_vida:
+		_alma = Efectos.alma()
+		Juego.actual.add_child(_alma)
+		_alma.global_position = global_position * Vector3(1, 0, 1)
 	_lo_lleva = 0
 	_llama.emitting = false
 	frio = 0.0
@@ -166,10 +223,15 @@ func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
 	Juego.actual.anotar_baja(de, quien)
 
 
-func volver(lugar: Vector3) -> void:
+func volver(lugar: Vector3, con := VIDA_MAX) -> void:
+	espera_vida = false
+	if _alma != null:
+		_alma.queue_free()
+		_alma = null
 	global_position = lugar
 	_copia = Copia.new()
 	rearmar()
+	vida = con
 	destino = lugar
 	bloqueo = 0.0
 	Juego.actual.efectos.brote(Poderes.TELEQUINESIS, lugar + Vector3.UP, 24, 5.0, 0.6, 0.6)
@@ -201,6 +263,10 @@ func soltado(v: Vector3, de: int, carga: Dictionary) -> void:
 
 
 func _sufrir(delta: float) -> void:
+	if tiempo_extra > 0.0:
+		tiempo_extra -= delta
+		if tiempo_extra <= 0.0:
+			conjuro.demorar(1.0)
 	_revoleado -= delta
 	_calma += delta
 	_templar(delta)
@@ -208,7 +274,7 @@ func _sufrir(delta: float) -> void:
 		fuego -= delta
 		_calma = 0.0
 		_perder_vida(4.0 * delta, Vector3.UP * 2.0)
-	elif _calma > CALMA and vida < VIDA_MAX:
+	elif _calma > CALMA and vida < VIDA_MAX and (not Juego.actual.oleadas.activa or Juego.actual.oleadas.calma > 0.0):
 		# Se cura, y con cada cuarto le vuelve a crecer algo.
 		var antes := vida
 		vida = minf(VIDA_MAX, vida + CURA * delta)
@@ -281,7 +347,10 @@ func suceso(que: String, d: Array) -> void:
 		"muere":
 			_caer(d[1], d[2], d[3])
 		"vuelve":
-			volver(d[1])
+			volver(d[1], d[2])
+		"rondas":  # el que manda las empieza o las corta
+			if Red.manda():
+				Juego.actual.oleadas.alternar()
 		"estalla":  # sólo hace algo en la máquina que manda
 			Juego.actual.hechizos.estallar(d[1], d[2])
 		"lanza":
@@ -323,26 +392,31 @@ func apretar_lanzar() -> void:
 		conjuro.lanzar()
 
 
+func _apuntar() -> void:
+	mira = Juego.actual.cursor()
+	agarra = Juego.actual.agarre_apretado()
+
+
 func _process(delta: float) -> void:
+	_reloj.emitting = conjuro.lento > 1.0 and not muerto
 	bloqueo -= delta
 	if es_mio:
 		conjuro.avanzar(delta)
-		mira = Juego.actual.cursor()
-		agarra = Juego.actual.agarre_apretado()
+		_apuntar()
 	else:
 		conjuro.seguir(delta)
 	circulo.actualizar(conjuro, global_position, delta)
 	# Los poderes cargados giran alrededor, cada vez más rápido y más inestables.
 	var n := conjuro.cadena.size()
 	var espera := conjuro.tiempo / conjuro.periodo() if conjuro.figura == -1 else 0.0
-	if es_mio:
+	if _soy_yo():
 		Juego.actual.sonidos.cargar(n + (0.5 if conjuro.figura != -1 else 0.0), delta)
 	# Lo que se mantiene zumba y junta luz.
 	var mantiene := conjuro.mantenido()
 	if mantiene < 0.0 and _zumbido != null:
 		_zumbido.stop()
 		_zumbido = null
-	elif mantiene >= 0.0 and _zumbido == null and es_mio:
+	elif mantiene >= 0.0 and _zumbido == null and _soy_yo():
 		_zumbido = Juego.actual.sonidos.tocar("zumbido", 0.85 if conjuro.figura == Poderes.TELEQUINESIS else 1.1, -7.0)
 	_orbes.rotation.y += delta * (2.0 + mini(n, 8) * 1.3)
 	var i := 0
@@ -418,9 +492,9 @@ func _al_tocar(poder: int, calidad: int, indice: int) -> void:
 	var n := mini(conjuro.cadena.size(), 8)
 	var perfecto := calidad == Conjuro.PERFECTO
 	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
-	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2][indice]
+	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2, 1.335][indice]
 	sonar("nota", tono, -5.0 + n * 0.5)
-	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
+	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo", "tiempo", "vida"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
 	if perfecto:
 		sonar("perfecto", tono, -7.0)
 	circulo.golpear(color, perfecto)
@@ -449,7 +523,7 @@ func _al_sumar(poder: int, calidad: int) -> void:
 
 
 func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool) -> void:
-	mira = Juego.actual.cursor()
+	_apuntar()
 	_tirados += 1
 	var hechizo := quien * 100000 + _tirados
 	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo])
@@ -491,10 +565,15 @@ func _al_pifiar(cadena: Array, motivo: String) -> void:
 		return
 	var atras := global_basis.z
 	if n >= 4:
+		var queda := maxf(15.0, vida - 8.0 * n)
 		desarmar(Vector3.UP * 3.0, 5.0 + mini(n, 7))
 		j.hechizos.pifia(aqui, cadena, n * 1.5, quien)
 		await get_tree().create_timer(2.4).timeout
+		if not is_inside_tree():
+			return
 		rearmar()
+		if es_mio:
+			vida = queda
 		destino = global_position
 		bloqueo = 0.0
 		j.efectos.brote(Poderes.TELEQUINESIS, aqui, 24, 5.0, 0.6, 0.6)

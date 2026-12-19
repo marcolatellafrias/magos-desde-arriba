@@ -20,6 +20,7 @@ var _sol: DirectionalLight3D
 var _penumbra := 0.0
 var camara: Camera3D
 var hechizos: Hechizos
+var oleadas := Oleadas.new()
 var efectos: Efectos
 var sonidos: Sonidos
 var hud: Hud
@@ -42,7 +43,8 @@ func _ready() -> void:
 		m.quien = orden[i]
 		m.es_mio = m.quien == Red.yo()
 		m.nombre = Red.jugadores[m.quien].nombre
-		m.vestir(Red.jugadores[m.quien].aspecto)
+		m.aspecto = Red.jugadores[m.quien].aspecto
+		m.vestir(m.aspecto)
 		m.position = Vector3((i - (orden.size() - 1) / 2.0) * 2.6, 0.1, 5)
 		magos[m.quien] = m
 		if m.es_mio:
@@ -56,6 +58,7 @@ func _ready() -> void:
 	hechizos = Hechizos.new()
 	add_child(efectos)
 	add_child(hechizos)
+	add_child(oleadas)
 	for m: Mago in magos.values():
 		add_child(m)
 	for m: Mago in magos.values():  # entre magos no se chocan
@@ -89,6 +92,25 @@ func _ready() -> void:
 		registrar(caja, cosas.size() + 1)
 
 
+# --- El aprendiz, para cuando juego solo --------------------------------------
+
+func traer_aprendiz() -> void:
+	if magos.has(Aprendiz.NUMERO):
+		return
+	var m := Aprendiz.new()
+	m.vestir(m.aspecto)
+	m.position = Vector3(2.6, 0.1, 3.0)
+	magos[m.quien] = m
+	add_child(m)
+	m.add_collision_exception_with(mago)
+	mago.add_collision_exception_with(m)
+	efectos.humo(m.position + Vector3.UP, 12, 0.8)
+
+
+func despedir_aprendiz() -> void:
+	quitar_mago(Aprendiz.NUMERO)
+
+
 # --- Lo compartido -----------------------------------------------------------
 
 ## `id` 0: cada máquina tiene la suya, y con amigos la telequinesis no la agarra.
@@ -118,7 +140,7 @@ func cosa(id: int) -> Node3D:
 
 func id_de(n: Node3D) -> int:
 	if n is Mago:
-		return -100 - int(Red.jugadores[(n as Mago).quien].aspecto)
+		return -100 - (n as Mago).aspecto
 	return -(n as Dummy).indice - 1 if n is Dummy else (n as Objeto).red_id
 
 
@@ -159,11 +181,13 @@ func anotar_baja(de: int, a: int) -> void:
 
 func quitar_mago(quien: int) -> void:
 	var m: Mago = magos.get(quien)
-	if m == null or m.es_mio:
+	if m == null or m == mago:
 		return
 	hud.decir("Se fue " + m.nombre, Color.GRAY)
 	efectos.humo(m.global_position + Vector3.UP, 12, 0.8)
 	magos.erase(quien)
+	if m._alma != null:
+		m._alma.queue_free()
 	for otro: Mago in magos.values():
 		if otro._lo_lleva == quien:
 			otro.llevado_por(0)
@@ -176,6 +200,9 @@ func foto_mundo(todo: bool) -> Array:
 	for d in dummies:
 		quietos.append_array(d.foto())
 	var tandas := []
+	if dummies.size() > 8:  # con muchos bichos van aparte, para que entre en un paquete
+		tandas.append([quietos, PackedInt32Array(), PackedFloat32Array()])
+		quietos = PackedFloat32Array()
 	var ids := PackedInt32Array()
 	var lugares := PackedFloat32Array()
 	for id: int in cosas:
@@ -226,8 +253,61 @@ func pasar(que: String, d: Array) -> void:
 			sonidos.tocar("explosion", clampf(1.5 - potencia * 0.1, 0.5, 1.5), clampf(-16.0 + potencia * 2.2, -16.0, 2.0))
 			if Poderes.RAYO in cadena:
 				sonidos.tocar("rayo", randf_range(0.8, 1.1), -5.0)
-		"portal":
-			hechizos.salir_del_portal(d[0], d[1], d[2], d[3], d[4], d[5])
+		"bicho":  # cuál, de qué tipo, dónde
+			if d[0] >= dummies.size():
+				var nuevo := Enemigo.new()
+				nuevo.tipo = d[1]
+				nuevo.indice = dummies.size()
+				dummies.append(nuevo)
+				add_child(nuevo)
+			(dummies[d[0]] as Enemigo).nacer(d[2])
+		"bicho_levanta":
+			if d[0] < dummies.size():
+				(dummies[d[0]] as Enemigo).levantar(d[1], d[2])
+		"porrazo":
+			efectos.onda(d[0] + Vector3.UP * 0.05, Color(0.7, 0.6, 0.5), 2.6, 0.35, 0.5)
+			efectos.humo(d[0] + Vector3.UP * 0.3, 8, 0.8, Color(0.45, 0.42, 0.4))
+			efectos.sacudir(0.25)
+			sonidos.tocar("golpe", 0.5, 0.0)
+		"dardo":  # número, dónde, para dónde
+			var dardo := Dardo.new()
+			dardo.numero = d[0]
+			dardo.direccion = d[2]
+			add_child(dardo)
+			dardo.global_position = d[1]
+			sonidos.tocar("lanzar", 1.5, -8.0)
+		"rebota":  # cuál, dónde, para dónde, de quién
+			for n: Dardo in Puesto.todos("dardo"):
+				if n.numero == d[0]:
+					n.rebotar(d[1], d[2], d[3])
+		"pared":  # cuál, cuánto la gasta
+			for m: Muro in Puesto.todos("muro"):
+				if m.numero == d[0]:
+					m.gastar(d[1])
+					sonidos.tocar("hielo", 0.7, -4.0)
+		"ronda":
+			oleadas.empezar_ronda(d[0])
+		"quedan":
+			oleadas.quedan = d[0]
+		"se_termina":
+			oleadas.terminar(d[0])
+		"cura", "revive", "da_tiempo":  # a quién, cuánto
+			var m: Mago = magos.get(d[0])
+			if m == null:
+				return
+			var poder := Poderes.TIEMPO if que == "da_tiempo" else Poderes.VIDA
+			var ahi := m.global_position * Vector3(1, 0, 1)
+			efectos.brote(poder, ahi + Vector3.UP, 30, 4.0, 0.7, 0.8)
+			efectos.onda(ahi + Vector3.UP * 0.05, Poderes.COLORES[poder], 2.0, 0.5, 0.6)
+			if que == "cura":
+				m.curar(d[1])
+			elif que == "revive":
+				m.revivir(d[1])
+			else:
+				m.dar_tiempo(d[1])
+		"zona_lenta":
+			efectos.onda(d[0] + Vector3.UP * 0.05, Poderes.COLORES[Poderes.TIEMPO], d[1], 0.6, 0.8)
+			efectos.brote(Poderes.TIEMPO, d[0] + Vector3.UP * 0.5, 40, 7.0, 0.7, 0.9)
 		"rayo":
 			efectos.rayo(d[0], d[1], Poderes.COLORES[Poderes.RAYO], 0.06)
 		"rocas":  # cada una: id, lado, masa, vida, forma, lugar, velocidad
@@ -248,9 +328,9 @@ func pasar(que: String, d: Array) -> void:
 			dummies[d[0]].volver()
 		"dummy_pierde":
 			dummies[d[0]].perder(d[1], d[2], d[3])
-		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende, cuánto lo enfría
+		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende
 			if magos.has(d[0]):
-				magos[d[0]].recibir(d[1], d[2], d[3], d[4], d[5])
+				magos[d[0]].recibir(d[1], d[2], d[3], d[4])
 		"nada", "agarra", "suelta":
 			var m: Mago = magos.get(d[0])
 			if m == null:
@@ -298,11 +378,14 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventKey and not evento.echo:
 		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
 		if lugar != -1 and not evento.pressed:
-			mago.soltar_poder(Mago.varita[lugar])
-		elif not evento.pressed:
+			if lugar < Mago.varita.size():
+				mago.soltar_poder(Mago.varita[lugar])
+		elif not evento.pressed or lugar >= Mago.varita.size():
 			return
 		elif lugar != -1:
 			mago.apretar_poder(Mago.varita[lugar])
+		elif evento.physical_keycode == KEY_ENTER:
+			oleadas.alternar()
 		elif evento.physical_keycode == KEY_TAB:
 			panel_varita.visible = not panel_varita.visible
 		elif evento.physical_keycode == KEY_F1:
@@ -330,7 +413,12 @@ func _process(delta: float) -> void:
 			_marca = 0.3
 			efectos.onda(mago.destino + Vector3.UP * 0.06, Color(0.4, 0.9, 0.5), 0.5, 0.3, 0.12)
 	# La cámara se corre hacia donde apuntás, para ver dónde cae lo que tirás.
-	var foco := mago.global_position.lerp(cursor(), 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
+	var sigo := mago
+	if mago.espera_vida:  # caído, miro a otro
+		for m: Mago in magos.values():
+			if not m.muerto:
+				sigo = m
+	var foco := sigo.global_position.lerp(cursor(), 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
 	# y se acerca con cada cadena, hasta que el mago es demasiado grande para la pantalla.
 	_zoom = lerpf(_zoom, [1.0, 0.95, 0.91, 0.87, 0.93, 1.08][mini(mago.conjuro.cadena.size(), 5)], minf(1.0, 2.5 * delta))
 	# Cuando alguien se desata, el mundo se oscurece.

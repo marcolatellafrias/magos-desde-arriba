@@ -1,55 +1,65 @@
 extends "res://tests/coop.gd"
-## Los elementos que se quedan en la arena, el frío y el portal, entre dos juegos: tests/coop.sh varita
+## Las ayudas, las varitas sin repetir y las rondas, entre dos juegos: tests/coop.sh varita
 func cuantos(q: String) -> int: return get_nodes_in_group(q).size()
-func que_hay(t: float) -> void:
-	print("PUESTOS %s %s" % [t, [cuantos("doble"), cuantos("puertas"), cuantos("muro"), get_nodes_in_group("muro").map(func(m): return p2(m.global_position)), get_nodes_in_group("puertas").map(func(m): return m.lugares.map(p2))]])
+func vivos() -> Array: return j.dummies.filter(func(x): return x.get("tipo") != null and not x.muerto)
 func correr() -> void:
 	if not await conectar(): return
 	var otro = amigo()
 	var yo = j.mago
-	var aca: Vector3 = j.magos[1].global_position
+	var V = load("res://scripts/mago.gd")
 	await anotar(1.5)
-	# el amigo congela al host, y mientras tanto no puede castear
-	if not host:
-		j.cursor_forzado = aca
-		await cadena([0, 7, 7, 7])
+	print("   varita ", V.varita)
+	ver(V.varita.size() == 3 and not V.varita.any(func(p): return red.duenio(p) != 0), "nadie repite elementos")
+	if not host: red.elegir([0, 1, 4])  # el fuego es del host: no se puede
+	await a_los(2.5); ver(not (0 in V.varita) if not host else 0 in V.varita, "no puedo robar el fuego")
+	if not host: red.elegir([9, 1, 4])
+	await a_los(3.5)
+	ver(red.jugadores[otro.quien].varita == [9, 1, 4] if host else V.varita[0] == 9, "elijo algo libre y el otro se entera")
+	# el amigo le da tiempo al host mientras carga
+	await a_los(5.0)
+	if host:
+		await a_los(6.3)
+		for i in 6: await figura(0); await hasta_pulso()
+		ver(yo.conjuro.lento > 1.5, "me dieron tiempo a mitad de la cadena"); await clic()
 	else:
-		while yo.congelado <= 0.0 and Time.get_ticks_msec() - arranque < 12000: await process_frame
-		ver(yo.congelado > 0.0, "me congelan")
-		await tecla(0); ver(not yo.conjuro.activo(), "congelado no casteo")
-	ver(not host or yo.vida < 100, "y lastima: %.0f" % yo.vida)
-	await anotar(16.0)
-	# el host deja pared, puertas y doble
-	await a_los(17.0)
-	if host:
-		j.cursor_forzado = Vector3(0, 0, -4)
-		await cadena([7, 7])
-	await a_los(22.2); que_hay(22.2); ver(cuantos("muro") == 1, "la pared se ve acá"); await foto("muro_%s" % ["host" if host else "amigo"])
-	await a_los(22.6)
-	if host:
-		j.cursor_forzado = Vector3(7, 0, 4)
-		await cadena([6])
-	await a_los(26.0); que_hay(26.0); ver(cuantos("puertas") == 1, "las puertas se ven acá")
+		j.cursor_forzado = otro.global_position
+		await cadena([8])
+		ver(yo.conjuro.lento == 1.0, "a mí no")
+		await esperar(0.5); ver(otro.conjuro.lento > 1.5, "lo veo lento")
+	# pared y puertas en los dos lados
+	await a_los(15.0)
+	if host: j.cursor_forzado = Vector3(0, 0, -4); await cadena([7])
+	await a_los(20.5); ver(cuantos("muro") == 1, "la pared se ve acá")
+	if host: j.cursor_forzado = Vector3(7, 0, 4); await cadena([6])
+	await a_los(25.0); ver(cuantos("puertas") == 1, "las puertas se ven acá")
 	if not host and cuantos("puertas") == 1: yo.destino = get_nodes_in_group("puertas")[0].lugares[0]
-	await anotar(28.5)
-	ver(j.magos[otro.quien if host else yo.quien].global_position.distance_to(Vector3(7, 0, 4)) < 2.5, "el amigo cruzó la puerta del host")
+	await anotar(28.0)
+	ver(j.magos[otro.quien if host else yo.quien].global_position.distance_to(Vector3(7, 0, 4)) < 2.5, "el amigo cruzó la puerta")
+	# rondas: las empieza el amigo
 	await a_los(29.0)
-	if host: await cadena([5, 5])
-	await a_los(32.0); que_hay(32.0); ver(cuantos("doble") == 2, "los dobles se ven acá: %d" % cuantos("doble")); await foto("doble_%s" % ["host" if host else "amigo"])
-	var v := [0]
-	var cuenta := func(): v[0] = maxi(v[0], cuantos("orbe"))
-	physics_frame.connect(cuenta)
-	if host:
-		j.cursor_forzado = Vector3(0, 0, -9)
-		await cadena([0, 5])
-	await a_los(35.0); ver(v[0] == 6, "dos bolas mías y cuatro de los dobles: %d" % v[0])
-	v[0] = 0
-	# el portal del amigo
+	j.cursor_forzado = Vector3(0, 0, -9)
+	if not host: j.oleadas.alternar()
+	await a_los(31.0); ver(j.oleadas.activa and j.oleadas.ronda == 1 and not j.magos.has(99), "empezó la ronda, sin aprendiz")
+	var sigue := func(): if yo.vida > 0.0 and not yo.muerto: yo.vida = 100.0
+	process_frame.connect(sigue)
+	await anotar(40.0)
+	ver(vivos().size() >= 5, "los bichos están acá: %d" % vivos().size())
+	await foto("ronda_%s" % ["host" if host else "amigo"])
+	# cae el host; el amigo lo revive con tres de vida
+	await a_los(41.0); process_frame.disconnect(sigue)
+	if host: yo._morir(Vector3.UP * 3.0, 4.0)
+	await a_los(42.0); ver(j.magos[1].espera_vida and j.magos[1].muerto, "cayó el host")
+	yo._a_salvo = 30.0
+	await a_los(43.0)
 	if not host:
-		j.cursor_forzado = j.dummies[0].global_position
-		await cadena([0, 6, 6, 0])
-	await a_los(40.5); ver(v[0] >= 2, "del portal salen dos acá también: %d" % v[0])
-	physics_frame.disconnect(cuenta)
-	await anotar(46.0); que_hay(46.0); ver(cuantos("orbe") + cuantos("muro") + cuantos("puertas") + cuantos("doble") == 0, "no queda nada colgado")
+		j.cursor_forzado = Vector3(otro.global_position.x, 0, otro.global_position.z)
+		yo.mira = j.cursor_forzado
+		yo._al_lanzar([9, 9, 9], 3.6, 1, false)
+	await a_los(44.5); ver(not j.magos[1].espera_vida and not j.magos[1].muerto, "lo revivió: %.0f" % j.magos[1].vida)
+	yo._a_salvo = 30.0
+	await anotar(46.0)
+	if host: j.oleadas.alternar()
+	await a_los(48.0); ver(not j.oleadas.activa and vivos().is_empty() and not j.dummies[0].muerto, "se corta en los dos lados")
+	await anotar(50.0)
 	print("fallas: ", fallas)
 	quit()

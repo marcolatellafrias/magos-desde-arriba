@@ -31,15 +31,6 @@ func tiene_mods() -> bool:
 	return cadena.any(func(p: int) -> bool: return p != forma)
 
 
-func copias() -> int:
-	return mini(25, 1 + mod(Poderes.ECO))
-
-
-## Con más copias cada una es más débil, pero entre todas suman más.
-static func reparto(cuantas: int) -> float:
-	return (1.0 + 0.4 * (cuantas - 1)) / cuantas
-
-
 func rapidez() -> float:
 	return 16.0 * (1.0 + 0.9 * mod(Poderes.VIENTO)) / (1.0 + 0.15 * mod(Poderes.PIEDRA))
 
@@ -60,6 +51,3 @@ func dano() -> float:
 func quema() -> float:
 	return 1.8 * mod(Poderes.FUEGO) + (1.5 if forma == Poderes.FUEGO else 0.0)
 
-
-func frio() -> float:
-	return 0.36 * mod(Poderes.HIELO)

@@ -10,6 +10,8 @@ var partes := {}  # nombre -> Node3D (el hombro, la cadera, el cuello…)
 var empuje := Vector3.ZERO  # velocidad que le dan los golpes
 var andar := Vector3.ZERO  # velocidad que elige
 var muerto := false
+var peso := 1.0  # lo que cuesta empujarlo
+var talla := 1.0
 var tirador := 0  # el último que le pegó
 var fuego := 0.0  # segundos que le quedan ardiendo
 var frio := 0.0  # de 0 a 1: cada vez más lento; al llegar a 1 se congela
@@ -42,15 +44,16 @@ func armar(piel: Color, ropa: Color, pantalon: Color) -> void:
 	_parte("brazo_d", Vector3(0.35, 1.28, 0), Vector3(0, -0.28, 0), Vector3(0.17, 0.62, 0.17), ropa.lightened(0.12))
 	_parte("pierna_i", Vector3(-0.14, 0.7, 0), Vector3(0, -0.35, 0), Vector3(0.2, 0.7, 0.22), pantalon)
 	_parte("pierna_d", Vector3(0.14, 0.7, 0), Vector3(0, -0.35, 0), Vector3(0.2, 0.7, 0.22), pantalon)
+	modelo.scale = Vector3.ONE * talla
 	_capsula()
 
 
 func _capsula() -> void:
 	var capsula := CapsuleShape3D.new()
-	capsula.radius = 0.35
-	capsula.height = 1.7
+	capsula.radius = 0.35 * talla
+	capsula.height = 1.7 * talla
 	_colision.shape = capsula
-	_colision.position.y = 0.85
+	_colision.position.y = 0.85 * talla
 	add_child(_colision)
 
 
@@ -97,18 +100,19 @@ func arrancar(nombre: String, velocidad: Vector3) -> void:
 	var centro: Vector3 = pivote.get_meta("centro")
 	for m in pivote.get_children():
 		var copia := m.duplicate() as Node3D
-		copia.position -= centro
+		copia.position = (copia.position - centro) * talla
+		copia.scale *= talla
 		trozo.add_child(copia)
-	trozo.preparar(pivote.get_meta("tamano"), 0.6, 7.0)
+	trozo.preparar(pivote.get_meta("tamano") * talla, 0.6 * talla, 7.0)
 	trozo.sangra = 2.0
 	# La punta cortada, roja y chorreando.
 	var corte := MeshInstance3D.new()
 	corte.mesh = Efectos.caja(Vector3(0.15, 0.06, 0.15))
 	corte.material_override = Efectos.mate(Efectos.SANGRE)
-	corte.position = -centro
+	corte.position = -centro * talla
 	trozo.add_child(corte)
 	var sale := Efectos.borboton()
-	sale.position = -centro
+	sale.position = -centro * talla
 	sale.direction = Vector3.UP if centro.y <= 0.0 else Vector3.DOWN
 	trozo.add_child(sale)
 	Juego.actual.add_child(trozo)
@@ -215,10 +219,11 @@ func rearmar() -> void:
 	modelo.rotation = Vector3.ZERO
 	modelo.position = Vector3.ZERO
 	modelo.scale = Vector3.ONE * 0.05
-	create_tween().tween_property(modelo, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_property(modelo, "scale", Vector3.ONE * talla, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func empujar(impulso: Vector3) -> void:
+	impulso /= peso
 	empuje += impulso
 	if Vector2(impulso.x, impulso.z).length() > 8.5:
 		caido = maxf(caido, 0.75)

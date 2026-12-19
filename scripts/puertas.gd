@@ -1,28 +1,22 @@
 class_name Puertas
 extends Puesto
-## Portal, primero en la cadena: una puerta al lado tuyo y otra donde apuntás. Todo lo que entra
-## por una sale por la otra: magos, muñecos, rocas y hechizos. Con eco hay más salidas.
+## Portal: una puerta al lado tuyo y otra donde apuntás. Todo lo que entra por una sale por la
+## otra: magos, bichos, rocas y hechizos.
 
 const RADIO := 0.85
 
 var lugares: Array[Vector3] = []
 var _salio := {}  # los que cruzaron y todavía no se alejaron de la puerta
-var _turno := 0
 
 
 func armar() -> void:
 	add_to_group("puertas")
 	for l in lugares:
-		var p := Efectos.puerta(1.1 + 0.05 * minf(golpe.potencia, 10.0))
+		var p := Efectos.puerta(1.15)
 		add_child(p)
 		p.global_position = l + Vector3.UP * 1.15
 		p.scale = Vector3.ONE * 0.05
 		p.create_tween().tween_property(p, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		adornar(p, 0.7)
-
-
-func focos() -> Array[Vector3]:
-	return lugares
 
 
 func terminar() -> void:
@@ -41,9 +35,7 @@ func cruzar(que: Object, donde: Vector3) -> Variant:
 		if _salio.has(id):
 			return null
 		_salio[id] = true
-		_turno += 1
-		# Con varias salidas, van de a una por vez.
-		var sale := lugares[(i + 1 + _turno % (lugares.size() - 1)) % lugares.size()]
+		var sale := lugares[1 - i]
 		for l: Vector3 in [lugares[i], sale]:
 			Juego.actual.efectos.brote(Poderes.PORTAL, l + Vector3.UP, 12, 4.0, 0.5, 0.4)
 		Juego.actual.sonidos.tocar("portal", randf_range(1.1, 1.4), -9.0)
@@ -60,8 +52,6 @@ func _physics_process(delta: float) -> void:
 		if sale != null:
 			mio.global_position = sale
 			mio.destino = sale
-			if mio.quien != quien:
-				mio.empujar(mio.velocity.normalized() * 6.0 * golpe.mod(Poderes.VIENTO))
 	if Red.manda():
 		for n in get_tree().get_nodes_in_group("movible"):
 			if (n is Dummy and (n as Dummy).muerto) or n.is_queued_for_deletion():

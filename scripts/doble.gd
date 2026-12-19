@@ -1,6 +1,6 @@
 class_name Doble
 extends Puesto
-## Eco, primero en la cadena: un doble tuyo que repite lo que lanzás, a media fuerza.
+## Eco: un doble tuyo que repite los ataques que lanzás, a media fuerza.
 
 const FUERZA := 0.5
 
@@ -10,7 +10,7 @@ var _mat := ShaderMaterial.new()
 
 func armar(mago: Mago) -> void:
 	add_to_group("doble")
-	_cuerpo.vestir(Red.jugadores[mago.quien].aspecto)
+	_cuerpo.vestir(mago.aspecto)
 	add_child(_cuerpo)
 	_cuerpo.armar_mago()
 	_cuerpo.collision_layer = 0
@@ -22,7 +22,6 @@ func armar(mago: Mago) -> void:
 	for n in _cuerpo.modelo.find_children("*", "MeshInstance3D", true, false) + (_cuerpo.telas as Array):
 		(n as MeshInstance3D).material_override = _mat
 		(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	adornar(self, 0.5)
 
 
 func mano() -> Vector3:
@@ -41,12 +40,6 @@ func terminar() -> void:
 
 func _physics_process(delta: float) -> void:
 	_mat.set_shader_parameter("fuerza", clampf(vida, 0.0, 1.0) * 1.6)
-	var mago: Mago = Juego.actual.magos.get(quien)
-	if mago != null and golpe.mod(Poderes.TELEQUINESIS) > 0:
-		# Con telequinesis va hacia el cursor.
-		var va := (mago.mira - global_position) * Vector3(1, 0, 1)
-		if va.length() > 0.3:
-			global_position += va.normalized() * minf(va.length(), 2.5 * golpe.mod(Poderes.TELEQUINESIS) * delta)
 	_cuerpo.pose = move_toward(_cuerpo.pose, 0.0, delta * 2.0)
 	_cuerpo._animar(delta)
 	_cuerpo.flamear(delta)

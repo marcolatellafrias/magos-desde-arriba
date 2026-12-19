@@ -26,7 +26,8 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 
 ```
 Clic derecho      caminar
-Q W E             los tres elementos de tu varita
+Enter             empezar o cortar las rondas de bichos
+Q W E             los tres elementos de tu varita; nadie repite los de otro
 Tab               cambiar los elementos de la varita
 Clic izquierdo    lanzar hacia el cursor
 F1                esconder el panel de la partida
@@ -42,7 +43,7 @@ Apretá cuando la línea entra en la franja de runas alrededor del mago.
 Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
 cuanto más larga, más fuerte, pero si errás te explota en la cara.
 
-El primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
+Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
 Los demás lo modifican: cuantos más, más se nota.
 Volver al primero empieza otro golpe dentro del mismo hechizo. Por ejemplo, con fuego (F) y viento (V):
 
@@ -53,18 +54,37 @@ F V F V F V    tres bolas chicas y rápidas, una atrás de la otra
 
 ## Los elementos
 
-Elegís tres para la varita.
+Elegís tres para la varita. Nadie repite los de otro.
+
+**Ataques:** se mezclan entre ellos.
 
 | | Si va primero | Si lo sumás |
 |---|---|---|
 | **Fuego** | bola que explota | quema y se contagia |
-| **Viento** | ráfaga que empuja | más veloz, y se lleva al que toca |
+| **Viento** | ráfaga que empuja y devuelve los tiros | más veloz, y se lleva al que toca |
 | **Telequinesis** | agarrar y revolear | dobla hacia el cursor |
 | **Rayo** | cae donde apuntás | salta a uno más |
 | **Piedra** | roca que cae | pesa, atraviesa y voltea, pero es más lenta |
-| **Eco** | un doble que repite lo que lanzás | una copia más |
-| **Portal** | dos puertas | lo próximo de la cadena sale de donde pegó |
-| **Hielo** | pared que corta el paso | enfría hasta congelar |
+
+**Ayudas:** no se mezclan.
+
+| | Qué hace | Encadenar más |
+|---|---|---|
+| **Eco** | un doble que repite tus ataques | un doble más |
+| **Portal** | dos puertas: lo que entra por una sale por la otra | duran más |
+| **Hielo** | pared que corta el paso y enfría | más ancha y aguanta más |
+| **Tiempo** | a un compañero le alarga el pulso; a los bichos los frena | dura más |
+| **Vida** | cura a un compañero, o revive al caído | más vida |
+
+Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son para vos.
+
+## Las rondas
+
+Con Enter vienen los bichos. Van por el más cercano, y más por el que está cargando un hechizo grande: cubrilo.
+El que muere queda caído hasta que lo revivan con Vida o termine la ronda.
+Si jugás solo, viene un aprendiz que carga fuego: te toca cuidarlo.
+
+## Las etapas
 
 Con cada cadena el mago se transforma: a la tercera flota, a la cuarta se desata y a la quinta asciende.
 Cuidado: un golpe fuerte te corta lo que estabas cargando.

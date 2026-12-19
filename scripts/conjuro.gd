@@ -11,6 +11,7 @@ signal lanzado(cadena: Array, potencia: float, calidad: int, abierta: bool)
 signal pifia(cadena: Array, motivo: String)
 signal pulso(fuerte: bool)
 signal llena
+signal no_va(poder: int)  # no se mezcla con lo que hay
 
 enum { MAL, BIEN, PERFECTO }
 enum { TOCAR, SOLTAR }
@@ -24,7 +25,9 @@ const FIGURAS: Array[Array] = [
 	[[1.0, TOCAR]],  # piedra: dos pesados
 	[[0.5, TOCAR]],  # eco: ta-ta, pegados
 	[[2.0, TOCAR]],  # portal: dos bien separados, entrada y salida
-	[[2.0, SOLTAR]]]  # hielo: mantener dos pulsos
+	[[2.0, SOLTAR]],  # hielo: mantener dos pulsos
+	[[1.0, TOCAR], [2.0, TOCAR]],  # tiempo: un péndulo, parejo
+	[[0.5, TOCAR], [1.5, TOCAR], [2.0, TOCAR]]]  # vida: dos latidos
 
 const PULSOS_DE_ESPERA := 3  # pulsos que aguanta la cadena sin que hagas nada
 const PERIODO := 0.85
@@ -43,12 +46,23 @@ var racha := 0  # hechizos seguidos sin perder el ritmo
 var espera_racha := -1.0  # tiempo desde el último lanzamiento a ritmo (-1 = no hay)
 var figura := -1  # poder que se está tocando (-1 = ninguno)
 var indice := 0  # qué nota de la figura viene
+var lento := 1.0  # cuánto más largo es cada pulso: un aliado le dio tiempo
 var _puntos: Array[int] = []
+
+
+## Cambia el largo del pulso sin mover de lugar lo que ya venía.
+func demorar(cuanto: float) -> void:
+	if cuanto == lento:
+		return
+	tiempo *= cuanto / lento
+	if espera_racha > 0.0:
+		espera_racha *= cuanto / lento
+	lento = cuanto
 
 
 ## Todo lo que hace falta para dibujarlo en otra máquina.
 func foto() -> Array:
-	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha]
+	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha, lento]
 
 
 func copiar(f: Array) -> void:
@@ -59,6 +73,7 @@ func copiar(f: Array) -> void:
 	tiempo = f[4]
 	espera_racha = f[5]
 	racha = f[6]
+	lento = f[7]
 	if figura != -1 and indice >= FIGURAS[figura].size():  # justo la terminó
 		figura = -1
 
@@ -76,7 +91,7 @@ func activo() -> bool:
 
 
 func periodo() -> float:
-	return maxf(PERIODO_MINIMO, PERIODO - PERIODO_MENOS * maxi(1, cadena.size() + (1 if figura != -1 else 0)))
+	return lento * maxf(PERIODO_MINIMO, PERIODO - PERIODO_MENOS * maxi(1, cadena.size() + (1 if figura != -1 else 0)))
 
 
 func completo() -> bool:
@@ -153,6 +168,9 @@ func presionar(poder: int) -> void:
 			_fallar("Tecla equivocada")
 		elif FIGURAS[figura][indice][1] == TOCAR:
 			_juzgar()
+		return
+	if not Poderes.se_mezcla(cadena, poder):
+		no_va.emit(poder)  # no castiga: la cadena sigue esperando
 		return
 	var calidad := BIEN
 	if cadena.is_empty():
