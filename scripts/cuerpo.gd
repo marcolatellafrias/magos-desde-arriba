@@ -17,6 +17,9 @@ var tirador := 0  # el último que le pegó
 var fuego := 0.0  # segundos que le quedan ardiendo
 var electrico := 0.0  # segundos con espasmos: no camina ni hace nada
 var cargado := 0.0  # después le quedan chispas: el próximo golpe salta a otro
+var ciego := 0.0  # encandilado: no ve a quién pegarle
+var raiz := 0.0  # clavado en el lugar
+var piel_muerta := Color(0, 0, 0, 0)  # de qué color es, si lo levantaron de entre los muertos
 var nivel := 0  # cómo quedó al morir (ver Muertes)
 var marcha := 1.0  # -1 si camina para atrás
 var _de_que := -1  # el elemento que lo mató
@@ -26,6 +29,8 @@ var _cubierto := false
 var _tizne := 0.0  # cuánto lo ennegreció el fuego
 var _tambaleo := 0.0  # lo corrieron sin tirarlo
 var _llama: CPUParticles3D
+var _ramas: Node3D
+var _destellos: CPUParticles3D
 var _humo: CPUParticles3D
 var _chispas: CPUParticles3D
 var _fogata: OmniLight3D
@@ -187,6 +192,8 @@ func morir_como(impulso: Vector3, con: int, cuanto: int) -> void:
 	congelado = 0.0
 	electrico = 0.0
 	cargado = 0.0
+	ciego = 0.0
+	raiz = 0.0
 	caido = 0.0
 	_sangrado = 0.0
 	_mostrar_frio()
@@ -284,6 +291,7 @@ func _mostrar_estados(delta: float) -> void:
 		add_child(_chispas)
 	if _chispas != null:
 		_chispas.emitting = corriente or (cargado > 0.0 and not muerto and randf() < 0.25)
+	_mostrar_agarre()
 	if muerto:
 		return
 	_tizne = move_toward(_tizne, 0.72 if arde else 0.0, delta * (0.4 if arde else 0.12))
@@ -295,8 +303,37 @@ func _mostrar_estados(delta: float) -> void:
 		cubrir(Color(0.75, 0.92, 1.0, 0.75) if blanco else Color(0.03, 0.04, 0.1, 0.8), Color(0.35, 0.6, 1.0) if blanco else Color.BLACK)
 	elif frio > 0.1 and not arde:
 		cubrir(Color(Muertes.ESCARCHA, frio * 0.5))
+	elif piel_muerta.a > 0.0 and _tizne < 0.1:
+		cubrir(piel_muerta)
 	else:
 		cubrir(Color(Muertes.CARBON, _tizne), Color(0.5, 0.12, 0.02) * (_tizne if arde else 0.0))
+
+
+## Las raíces que lo clavan, y los destellos del encandilado.
+func _mostrar_agarre() -> void:
+	var agarrado := raiz > 0.0 and not muerto
+	if agarrado and _ramas == null:
+		_ramas = Node3D.new()
+		add_child(_ramas)
+	if _ramas != null and agarrado != _ramas.has_meta("hay"):
+		for r in _ramas.get_children():
+			r.queue_free()
+		if agarrado:
+			_ramas.set_meta("hay", true)
+			for i in 9:
+				var a := TAU * i / 9.0
+				var r := Raices.espina(Vector3(cos(a), 0, sin(a)) * 0.42 * talla, randf_range(0.7, 1.25) * talla, 0.0, _ramas)
+				r.rotation = Vector3(-sin(a) * 0.45, a, cos(a) * 0.45)
+		else:
+			_ramas.remove_meta("hay")
+			Juego.actual.efectos.brote(Poderes.PLANTA, global_position + Vector3.UP * 0.4, 10, 3.0, 0.4, 0.5)
+	var ve_blanco := ciego > 0.0 and not muerto
+	if ve_blanco and _destellos == null:
+		_destellos = Efectos.estela(Poderes.LUZ, 0.42 * talla, 12)
+		_destellos.position.y = 1.6 * talla
+		add_child(_destellos)
+	if _destellos != null:
+		_destellos.emitting = ve_blanco
 
 
 func enfriar(cuanto: float) -> void:
@@ -311,6 +348,8 @@ func enfriar(cuanto: float) -> void:
 func _templar(delta: float) -> void:
 	_tibio -= delta
 	electrico -= delta
+	ciego -= delta
+	raiz -= delta
 	cargado -= delta
 	frio = maxf(0.0, frio - 0.15 * delta)
 	if congelado > 0.0:
@@ -354,6 +393,8 @@ func rearmar() -> void:
 	fuego = 0.0
 	electrico = 0.0
 	cargado = 0.0
+	ciego = 0.0
+	raiz = 0.0
 	nivel = 0
 	_de_que = -1
 	_tizne = 0.0
@@ -385,6 +426,11 @@ func rearmar() -> void:
 
 func empujar(impulso: Vector3) -> void:
 	impulso /= peso
+	if raiz > 0.0:  # clavado casi no se mueve, salvo que lo arranquen de cuajo
+		if Vector2(impulso.x, impulso.z).length() > TUMBA * 1.7:
+			raiz = 0.0
+		else:
+			impulso *= 0.15
 	var plano := Vector2(impulso.x, impulso.z).length()
 	if plano > TUMBA:
 		caido = maxf(caido, minf(1.8, 0.55 + (plano - TUMBA) * 0.06))
@@ -407,7 +453,7 @@ func mover(delta: float) -> float:
 		empuje.y -= GRAVEDAD * delta
 	if is_on_floor():
 		caido = maxf(0.0, caido - delta)
-	var camina := andar * (1.0 - 0.65 * minf(1.0, frio)) if caido <= 0.0 and not sostenido and congelado <= 0.0 and electrico <= 0.0 else Vector3.ZERO
+	var camina := andar * (1.0 - 0.65 * minf(1.0, frio)) if caido <= 0.0 and not sostenido and congelado <= 0.0 and electrico <= 0.0 and raiz <= 0.0 else Vector3.ZERO
 	velocity = empuje + camina
 	var antes := velocity
 	move_and_slide()

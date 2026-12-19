@@ -9,7 +9,8 @@ const AMARILLO := Color(1, 0.85, 0.35)
 var ayuda := true
 var _textos: Array[Dictionary] = []
 var _numeros: Array[Dictionary] = []
-var _golpe_tecla: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _golpe_tecla: Array[float] = []
+var _encandila := 0.0
 var _cierre := 0.0  # destello de la última cadena que se cerró
 var _fogonazo := Color(0, 0, 0, 0)
 var _fuente: Font
@@ -18,6 +19,7 @@ var _fuente: Font
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_golpe_tecla.resize(Poderes.CANTIDAD)
 	_fuente = ThemeDB.fallback_font
 	var c := Juego.actual.mago.conjuro
 	c.cerrada.connect(func(_p: int, _calidad: int) -> void: _cierre = 1.0)
@@ -53,6 +55,10 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var j := Juego.actual
+	# Encandilado: todo blanco, menos las teclas.
+	_encandila = lerpf(_encandila, clampf(j.mago.ciego, 0.0, 1.0) * 0.8, 0.12)
+	if _encandila > 0.01:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.98, 0.9, _encandila))
 	if _fogonazo.a > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), _fogonazo)
 	var centro := j.camara.unproject_position(j.mago.global_position + Vector3.UP * 0.9)
@@ -65,6 +71,9 @@ func _draw() -> void:
 				Muertes.DESINTEGRADO: "no quedó nada: te tienen que llevar al altar" if mio else "no quedó nada: juntalo y llevalo al altar"}.get(m.nivel, "te tienen que revivir" if mio else "apuntale y lanzá Vida")
 			if m.magos_portador() != null:
 				que = "lo lleva " + m.magos_portador().nombre
+			if m.junta > 0.0 and m.nivel != Muertes.DESINTEGRADO:
+				draw_rect(Rect2(alli + Vector2(-41, 27), Vector2(82, 8)), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(alli + Vector2(-40, 28), Vector2(80 * minf(1.0, m.junta / Mago.JUNTA), 6)), Poderes.COLORES[Poderes.VIDA])
 			_centrado(alli, "Caíste" if mio else m.nombre + " cayó", 17, Poderes.COLORES[Poderes.VIDA])
 			_centrado(alli + Vector2(0, 19), que, 13, Color(1, 1, 1, 0.8))
 		if m.muerto:
@@ -104,6 +113,7 @@ func _draw() -> void:
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
+			"Fuego y Vida tienen dos hechizos: un toque, o mantener el primero. El mantenido dura mientras sigas el ritmo",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
 			"Un golpe de 4 desmembra y uno de 7 desintegra: a ése sólo lo revive el altar",
@@ -134,18 +144,25 @@ func _poderes(c: Conjuro) -> void:
 		_texto(caja.position + Vector2(12, 33), Poderes.LETRAS[i], 28, color.lerp(Color.WHITE, g))
 		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE if va else Color(1, 1, 1, 0.4))
 		figura(self, caja.position + Vector2(ancho - 24, 6), p, c.indice if c.figura == p else -1)
-		_texto(caja.position + Vector2(12, 62), _que_haria(c.cadena, p), 14, Color(1, 1, 1, 0.8))
+		if c.cadena.is_empty() and Poderes.AL_MANTENER.has(p):  # dos hechizos
+			_texto(caja.position + Vector2(12, 53), "toque: " + Poderes.SOLO[p], 13, Color(1, 1, 1, 0.85))
+			_texto(caja.position + Vector2(12, 70), "mantener: " + Poderes.AL_MANTENER[p], 13, Color(1, 1, 1, 0.85))
+		else:
+			_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
 	_cadenas(c, Vector2(size.x / 2.0, y - 62))
 	if c.racha > 0:
 		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
 
 
 ## Lo que pasaría si tocás ese elemento ahora.
-func _que_haria(cadena: Array, p: int) -> String:
+func _que_haria(c: Conjuro, p: int) -> String:
+	var cadena := c.cadena
 	if cadena.is_empty():
 		return Poderes.SOLO[p]
 	if not Poderes.se_mezcla(cadena, p):
 		return "no se mezcla"
+	if c.modo == Poderes.MANTENIDO and p == cadena[0]:
+		return "una bola más, más rápido" if p == Poderes.FUEGO else "otro latido, cura más"
 	if Poderes.es_ayuda(p) or p != cadena[0]:
 		return "+ " + Poderes.SUMADO[p]
 	return "más grande" if cadena[-1] == p else "otro golpe"
@@ -164,17 +181,20 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 		lista.append(c.figura)
 	if lista.is_empty():
 		return
-	var golpes := Poderes.golpes(lista)
+	var modo := Poderes.MANTENIDO if c.duda and c.mantenido() >= 0.0 else c.modo
+	var golpes := Poderes.golpes(lista, modo)
 	const PASO := 26.0
 	const ENTRE := 14.0
 	const APARTE := 34.0
 	var anchos := []
 	var largo := -APARTE
+	var va := 0
 	for g: Array in golpes:
 		var w := -ENTRE
 		for p: int in g:
-			w += Conjuro.FIGURAS[p].size() * PASO + 30.0 + ENTRE
-		w = maxf(w, _fuente.get_string_size(Poderes.leer(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+			w += _notas(c, modo, va, p) * PASO + 30.0 + ENTRE
+			va += 1
+		w = maxf(w, _fuente.get_string_size(Poderes.leer(g, modo), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
 		anchos.append(w)
 		largo += w + APARTE
 	# Si no entra, se corre: lo último siempre se ve.
@@ -187,13 +207,13 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 		var tono: Color = Poderes.COLORES[g[0]]
 		draw_rect(fondo, Color(0.05, 0.05, 0.09, 0.78))
 		draw_rect(fondo, Color(tono, 0.85 if gi == golpes.size() - 1 else 0.45), false, 2.0)
-		_texto(Vector2(x, y - 28), Poderes.leer(g), 14, Color(1, 1, 1, 0.95))
+		_texto(Vector2(x, y - 28), Poderes.leer(g, modo), 14, Color(1, 1, 1, 0.95))
 		if gi > 0:
 			_texto(Vector2(x - 12 - APARTE / 2.0 - 1, y + 5), "›", 22, Color(1, 1, 1, 0.8))
 		var cx := x + 15.0
 		for p: int in g:
 			var color: Color = Poderes.COLORES[p]
-			var total: int = Conjuro.FIGURAS[p].size() + 1
+			var total: int = _notas(c, modo, k, p) + 1
 			var cerrada := k < c.cadena.size()
 			var hechas: int = total if cerrada else c.indice + 1
 			var fin := cx + (total - 1) * PASO
@@ -214,6 +234,11 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 			cx = fin + 30.0 + ENTRE
 			k += 1
 		x += anchos[gi] + APARTE
+
+
+## Cuántas notas después de la primera tiene ese eslabón.
+func _notas(c: Conjuro, modo: int, k: int, p: int) -> int:
+	return Conjuro.MANTENER[p].size() if modo == Poderes.MANTENIDO and k == 0 else c.notas_de(k, p).size()
 
 
 ## Contorno de píldora alrededor de los eslabones.

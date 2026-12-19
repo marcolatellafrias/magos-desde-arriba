@@ -34,6 +34,9 @@ Cómo se conjura
   Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
   cuanto más larga, más fuerte, pero si errás te explota en la cara.
 
+  Fuego y Vida tienen dos hechizos: uno empieza con un toque y el otro manteniendo el primero
+  hasta que la línea entra. El mantenido sigue prendido mientras sigas tocando el ritmo; el clic lo termina.
+
   Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
   Los demás lo modifican: cuantos más, más se nota.
   Volver al primero empieza otro golpe dentro del mismo hechizo. Por ejemplo, con fuego (F) y viento (V):
@@ -46,6 +49,9 @@ Los ataques (se mezclan entre ellos; primero, después)
   Telequinesis  agarrar y revolear                      dobla hacia el cursor
   Rayo          cae donde apuntás y electrocuta         salta a uno más
   Piedra        roca que cae                            pesa, atraviesa y voltea, pero es más lenta
+  Luz           haz que barrés con el mouse             encandila: no ve a quién pegarle
+  Planta        raíces que corren por abajo del piso    deja clavado en el lugar
+  Fuego, manteniendo: anillo de bolas que gira a tu alrededor. Cada uno que sumás, una bola más.
 
 Las ayudas (no se mezclan; qué hace, encadenar más)
   Eco     un doble que repite tus ataques                            un doble más
@@ -53,6 +59,8 @@ Las ayudas (no se mezclan; qué hace, encadenar más)
   Hielo   pared que corta el paso y enfría                           más ancha y aguanta más
   Tiempo  a un compañero le alarga el pulso; a los bichos los frena  dura más
   Vida    cura a un compañero, o revive al caído                     más vida
+  Necromancia  levanta a los muertos cerca del cursor                uno más por cadena
+  Vida, manteniendo: cura a todos los que estén cerca, y de a poco revive.
   Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son para vos.
 
 Las rondas
@@ -68,6 +76,7 @@ Las muertes
     1 a 3    queda el cuerpo         te reviven con Vida
     4 a 6    quedás en pedazos       Vida, pero cuesta el doble
     7 o más  no queda nada           un compañero te lleva al altar, al fondo de la arena
+  Necromancia levanta al que quedó entero; el que quedó en pedazos se arrastra.
   Las pifias siguen la misma cuenta: una chica te tira al piso, una grande te mata.
   Al electrocutado le quedan chispas: el próximo golpe que recibe salta al que está al lado.
 

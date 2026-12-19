@@ -95,6 +95,9 @@ func _choca() -> bool:
 	for m: Mago in Juego.actual.magos.values():
 		if m.quien == quien or not Red.se_lastiman():
 			no.append(m.get_rid())
+	for d in Juego.actual.dummies:  # los muertos que levantó alguien no estorban
+		if d.bando != 0:
+			no.append(d.get_rid())
 	consulta.exclude = no
 	consulta.collision_mask = 1
 	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(consulta, 6):

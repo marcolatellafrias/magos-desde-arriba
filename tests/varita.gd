@@ -54,7 +54,7 @@ func correr() -> void:
 	if not host:
 		j.cursor_forzado = Vector3(otro.global_position.x, 0, otro.global_position.z)
 		yo.mira = j.cursor_forzado
-		yo._al_lanzar([9, 9, 9], 3.6, 1, false)
+		yo._al_lanzar([9, 9, 9], 3.6, 1, false, 0)
 	await a_los(44.5); ver(not j.magos[1].espera_vida and not j.magos[1].muerto, "lo revivió: %.0f" % j.magos[1].vida)
 	yo._a_salvo = 30.0
 	await anotar(46.0)

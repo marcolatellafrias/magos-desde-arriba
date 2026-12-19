@@ -23,7 +23,7 @@ func _apuntar() -> void:
 	var mejor: Dummy = null
 	var menos := 99999.0
 	for d in Juego.actual.dummies:
-		if d is Enemigo and not d.muerto and d.global_position.distance_to(global_position) < menos:
+		if d is Enemigo and not d.muerto and d.bando == 0 and d.global_position.distance_to(global_position) < menos:
 			menos = d.global_position.distance_to(global_position)
 			mejor = d
 	if mejor != null:
@@ -38,13 +38,14 @@ func _process(delta: float) -> void:
 	var otro := Juego.actual.mago
 	if otro.espera_vida and otro.nivel == Muertes.DESINTEGRADO:
 		destino = Juego.ALTAR if otro.portador == quien else otro.global_position
-	var hay := Juego.actual.dummies.any(func(d: Dummy) -> bool: return d is Enemigo and not d.muerto)
+	var hay := Juego.actual.dummies.any(func(d: Dummy) -> bool: return d is Enemigo and not d.muerto and d.bando == 0)
 	if not conjuro.activo():
 		_piensa -= delta
 		if hay and _piensa <= 0.0:
 			_meta = randi_range(3, 5)
 			_piensa = randf_range(1.0, 2.0)
 			conjuro.presionar(Poderes.FUEGO)
+			conjuro.soltar(Poderes.FUEGO)
 			_tirar_dados()
 		return
 	var lento := conjuro.lento > 1.0

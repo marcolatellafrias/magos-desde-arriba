@@ -11,7 +11,7 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.5"
+const VERSION := "0.6"
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden

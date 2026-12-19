@@ -43,6 +43,9 @@ Apretá cuando la línea entra en la franja de runas alrededor del mago.
 Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
 cuanto más larga, más fuerte, pero si errás te explota en la cara.
 
+Fuego y Vida tienen dos hechizos: uno empieza con un toque y el otro manteniendo el primero hasta que la línea entra.
+El mantenido sigue prendido mientras sigas tocando el ritmo, y el clic lo termina.
+
 Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
 Los demás lo modifican: cuantos más, más se nota.
 Volver al primero empieza otro golpe dentro del mismo hechizo. Por ejemplo, con fuego (F) y viento (V):
@@ -61,11 +64,13 @@ Hay una sola gema de cada elemento: si la tiene otro, no la podés usar.
 
 | | Si va primero | Si lo sumás |
 |---|---|---|
-| **Fuego** | bola que explota | quema y se contagia |
+| **Fuego** | toque: bola que explota. Mantener: anillo de bolas que gira a tu alrededor | quema y se contagia |
 | **Viento** | ráfaga que empuja y devuelve los tiros | más veloz, y se lleva al que toca |
 | **Telequinesis** | agarrar y revolear | dobla hacia el cursor |
 | **Rayo** | cae donde apuntás y electrocuta | salta a uno más |
 | **Piedra** | roca que cae | pesa, atraviesa y voltea, pero es más lenta |
+| **Luz** | haz que barrés con el mouse; atraviesa a todos | encandila: no ve a quién pegarle |
+| **Planta** | raíces que corren por abajo del piso, también de las paredes | deja clavado en el lugar |
 
 **Ayudas:** no se mezclan.
 
@@ -75,7 +80,8 @@ Hay una sola gema de cada elemento: si la tiene otro, no la podés usar.
 | **Portal** | dos puertas: lo que entra por una sale por la otra | duran más |
 | **Hielo** | pared que corta el paso y enfría | más ancha y aguanta más |
 | **Tiempo** | a un compañero le alarga el pulso; a los bichos los frena | dura más |
-| **Vida** | cura a un compañero, o revive al caído | más vida |
+| **Vida** | toque: cura a un compañero, o revive al caído. Mantener: cura a todos los que estén cerca, y de a poco revive | más vida |
+| **Necromancia** | levanta a los muertos cerca del cursor para que peleen por vos | uno más por cadena |
 
 Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son para vos.
 
@@ -94,6 +100,8 @@ Lo fuerte del golpe que mata decide cómo quedás, y el elemento, de qué manera
 | 1 a 3 | el cuerpo: quemado, tieso, congelado, aplastado… | Vida |
 | 4 a 6 | en pedazos | Vida, pero cuesta el doble |
 | 7 o más | nada | un compañero te lleva al altar, al fondo de la arena |
+
+Necromancia levanta al que quedó entero; el que quedó en pedazos se arrastra; si no quedó nada, no hay qué levantar.
 
 Las pifias siguen la misma cuenta: una chica te tira al piso con el elemento encima, una grande te mata.
 

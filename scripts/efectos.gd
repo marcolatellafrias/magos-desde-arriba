@@ -277,6 +277,19 @@ static func materia(poder: int, cantidad: int, vida: float, tam: float) -> CPUPa
 		Poderes.VIDA:
 			p = _emisor("brillo", true, 1, cantidad, vida * 1.4, tam * 0.55, 0.3, [Color(0.95, 1, 0.8, 0.9), Color(c, 0.8), Color(0.2, 0.5, 0.1, 0)])
 			p.gravity = Vector3.UP * 3.5
+		Poderes.LUZ:
+			p = _emisor("brillo", true, 1, cantidad, vida * 0.8, tam * 0.6, 0.15, [Color(1, 1, 1, 1), Color(c, 0.9), Color(1, 0.8, 0.35, 0)])
+			p.gravity = Vector3.ZERO
+		Poderes.PLANTA:  # hojas
+			p = _emisor("gota", false, 1, cantidad, vida * 1.6, tam * 0.3, 0.7, [Color(0.07, 0.17, 0.02, 1), Color(0.04, 0.11, 0.015, 1), Color(0.06, 0.05, 0.01, 0)])
+			p.gravity = Vector3.DOWN * 3.0
+			p.angular_velocity_min = -260.0
+			p.angular_velocity_max = 260.0
+		Poderes.NECROMANCIA:  # humo que sube de la tierra
+			p = _emisor("bocanada", false, 4, cantidad, vida * 1.7, tam * 0.9, 2.0, [Color(0.16, 0.01, 0.03, 0), Color(0.13, 0.01, 0.03, 0.75), Color(0.03, 0.02, 0.03, 0)])
+			p.anim_speed_min = 1.0
+			p.anim_speed_max = 1.0
+			p.gravity = Vector3.UP * 2.0
 		_:
 			p = _emisor("bocanada", false, 4, cantidad, vida * 1.3, tam * 1.1, 1.9, [Color(0.62, 0.52, 0.4, 0.75), Color(0.5, 0.42, 0.33, 0.5), Color(0.4, 0.35, 0.3, 0)])
 			p.anim_speed_min = 1.0

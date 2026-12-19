@@ -7,7 +7,7 @@ enum { ENTERO = 1, DESMEMBRADO = 2, DESINTEGRADO = 3 }
 const PARTE := 4.0  # fuerza (en eslabones) desde la que arranca miembros
 const DESHACE := 7.0  # y desde la que no queda nada
 const PESADO := 3.0  # a los pesados les hace falta esto de más
-const SECAS := [Poderes.FUEGO, Poderes.RAYO, Poderes.HIELO, Poderes.TIEMPO]  # sin sangre
+const SECAS := [Poderes.FUEGO, Poderes.RAYO, Poderes.HIELO, Poderes.TIEMPO, Poderes.LUZ, Poderes.NECROMANCIA]  # sin sangre
 const CARBON := Color(0.025, 0.022, 0.025, 0.97)
 const ESCARCHA := Color(0.62, 0.86, 1.0, 0.82)
 const HUESO := Color(0.82, 0.77, 0.62, 0.95)
@@ -25,7 +25,9 @@ static func color(con: int) -> Color:
 		Poderes.FUEGO: return CARBON
 		Poderes.RAYO: return Color(0.04, 0.045, 0.07, 0.95)
 		Poderes.HIELO: return ESCARCHA
-		Poderes.TIEMPO: return HUESO
+		Poderes.TIEMPO, Poderes.NECROMANCIA: return HUESO
+		Poderes.LUZ: return Color(0.66, 0.64, 0.6, 0.97)  # ceniza que todavía tiene forma
+		Poderes.PLANTA: return Color(0.2, 0.26, 0.1, 0.93)
 	return Color(0, 0, 0, 0)
 
 
@@ -57,6 +59,23 @@ static func desintegrar(donde: Vector3, con: int, impulso: Vector3, talla: float
 			_montoncito(piso, Color(0.72, 0.6, 0.36), talla)
 			_polvo(medio, Color(0.75, 0.63, 0.4), talla)
 			Juego.actual.sonidos.tocar("tiempo", 0.5, 0.0)
+		Poderes.LUZ:  # un fogonazo y ceniza clara
+			e.fogon(medio, Color.WHITE, 5.0 * talla, 0.3)
+			_montoncito(piso, Color(0.75, 0.73, 0.68), talla)
+			_polvo(medio, Color(0.9, 0.88, 0.8), talla)
+			Juego.actual.sonidos.tocar("luz", 0.7, 0.0)
+		Poderes.PLANTA:  # se lo traga la tierra
+			e.brote(Poderes.PLANTA, medio, 70, 6.0, 0.8, 1.1)
+			_montoncito(piso, Color(0.24, 0.3, 0.12), talla)
+			for i in 7:
+				Raices.espina(piso + Vector3(randf() - 0.5, 0, randf() - 0.5) * talla, randf_range(0.8, 1.6) * talla, 9.0)
+			e.manchar(piso, 1.8 * talla)
+			Juego.actual.sonidos.tocar("planta", 0.6, 0.0)
+		Poderes.NECROMANCIA:  # se desarma en huesos
+			_polvo(medio, Color(0.5, 0.46, 0.4), talla)
+			for i in 7:
+				trozo(medio + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * talla, randf_range(0.1, 0.2) * talla, Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), false, HUESO)
+			Juego.actual.sonidos.tocar("necro", 1.5, -8.0)
 		Poderes.HIELO:
 			e.brote(Poderes.HIELO, medio, 70, 9.0, 0.9, 0.9)
 			e.humo(medio, 10, 0.9, Color(0.7, 0.85, 0.95))
@@ -121,11 +140,11 @@ static func _montoncito(piso: Vector3, color_: Color, talla: float) -> void:
 
 
 ## Un pedacito de carne (o de carbón). De cada máquina, y no lo agarra nadie.
-static func trozo(donde: Vector3, lado: float, v: Vector3, quemado: bool) -> void:
-	var o := Objeto.roca(lado, Color(0.07, 0.05, 0.05) if quemado else Efectos.SANGRE.lightened(randf() * 0.18), 0.3, 6.0 + randf() * 2.0)
+static func trozo(donde: Vector3, lado: float, v: Vector3, quemado: bool, color_ := Color(0, 0, 0, 0)) -> void:
+	var o := Objeto.roca(lado, Color(color_, 1.0) if color_.a > 0.0 else Color(0.07, 0.05, 0.05) if quemado else Efectos.SANGRE.lightened(randf() * 0.18), 0.3, 6.0 + randf() * 2.0)
 	o.remove_from_group("movible")
 	o.collision_layer = Objeto.RESTOS
-	o.sangra = 0.0 if quemado else 1.5
+	o.sangra = 0.0 if quemado or color_.a > 0.0 else 1.5
 	Juego.actual.add_child(o)
 	o.global_position = donde
 	o.linear_velocity = v

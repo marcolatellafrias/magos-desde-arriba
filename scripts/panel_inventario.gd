@@ -3,8 +3,8 @@ extends PanelContainer
 ## El inventario: arriba, qué bastón llevás; en el medio, las gemas que le pusiste (Q, W, E, R); abajo,
 ## todas las gemas. Hay una sola de cada una: la que tiene otro no se puede elegir. Tab lo abre y lo cierra.
 
-const ANCHO := 228.0
-const ALTO := 94.0
+const ANCHO := 162.0
+const ALTO := 112.0
 
 var _bastones: Array[Button] = []
 var _lugares: Array[Button] = []
@@ -37,15 +37,16 @@ func _ready() -> void:
 		_lugares.append(b)
 	_titulo(v, "Todas las gemas: arriba los ataques, abajo las ayudas")
 	var grilla := GridContainer.new()
-	grilla.columns = 5
+	grilla.columns = Poderes.ATAQUES.size()
 	grilla.add_theme_constant_override("h_separation", 10)
 	grilla.add_theme_constant_override("v_separation", 10)
 	v.add_child(grilla)
-	for p in Poderes.CANTIDAD:
+	_cartas.resize(Poderes.CANTIDAD)
+	for p: int in Poderes.ATAQUES + Poderes.AYUDAS:
 		var b := _boton(grilla, Vector2(ANCHO, ALTO))
 		b.pressed.connect(_poner.bind(p))
 		b.draw.connect(_dibujar.bind(b, p))
-		_cartas.append(b)
+		_cartas[p] = b
 	var abajo := HBoxContainer.new()
 	v.add_child(abajo)
 	_nota = Label.new()
@@ -169,11 +170,15 @@ func _dibujar_baston(b: Button, i: int) -> void:
 
 func _dibujar(b: Button, p: int) -> void:
 	var f := ThemeDB.fallback_font
-	b.draw_string(f, Vector2(12, 26), Poderes.NOMBRES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Poderes.COLORES[p] if not b.disabled else Color(0.4, 0.4, 0.45))
+	b.draw_string(f, Vector2(10, 22), Poderes.NOMBRES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Poderes.COLORES[p].lightened(0.15) if not b.disabled else Color(0.4, 0.4, 0.45))
 	if b.disabled:
-		b.draw_string(f, Vector2(12, 52), "La tiene " + str(Red.jugadores[Red.duenio(p)].nombre), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 20, 14, Color(1, 1, 1, 0.6))
+		b.draw_string(f, Vector2(10, 52), "La tiene " + str(Red.jugadores[Red.duenio(p)].nombre), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 16, 13, Color(1, 1, 1, 0.6))
 		return
-	var ayuda := Poderes.es_ayuda(p)
-	b.draw_string(f, Vector2(12, 52), ("" if ayuda else "Primero: ") + Poderes.SOLO[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-	b.draw_string(f, Vector2(12, 76), ("Encadenar: " if ayuda else "Después: ") + Poderes.SUMADO[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
-	Juego.actual.hud.figura(b, Vector2(ANCHO - 14, 2), p, -1)
+	var lineas := [[Poderes.SOLO[p], 1.0]]
+	if Poderes.AL_MANTENER.has(p):
+		lineas.append(["▬ " + Poderes.AL_MANTENER[p], 1.0])
+	lineas.append([("+ " if Poderes.es_ayuda(p) else "sumado: ") + Poderes.SUMADO[p], 0.65])
+	for i in lineas.size():
+		b.draw_string(f, Vector2(10, 104 - 18 * (lineas.size() - 1 - i)), lineas[i][0], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13, Color(1, 1, 1, lineas[i][1]))
+	var notas: Array = Conjuro.FIGURAS[p]
+	Juego.actual.hud.figura(b, Vector2(14.0 + (0.0 if notas.is_empty() else notas[-1][0] * 26.0), 20), p, -1)

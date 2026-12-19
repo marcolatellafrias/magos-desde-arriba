@@ -9,6 +9,7 @@ var lento := 0.0  # segundos que le quedan con el tiempo frenado
 var alza := 0.0  # segundos con los brazos en alto: está por pegar
 var _arena: CPUParticles3D
 var carga := {}  # hechizo que lleva encima si lo tiran con telequinesis
+var bando := 0  # 0: bicho; si no, el mago que lo levantó de entre los muertos
 var indice := 0  # cuál es, para las otras máquinas
 var _copia := Copia.new()
 var _desarmando := false
@@ -72,7 +73,7 @@ func _saltar_descarga(dano: float, fuerza: float) -> void:
 	var menos := 5.5
 	for d in Juego.actual.dummies:
 		var lejos := d.global_position.distance_to(global_position)
-		if d != self and not d.muerto and lejos < menos:
+		if d != self and not d.muerto and d.bando == 0 and lejos < menos:
 			menos = lejos
 			mejor = d
 	if mejor == null:
@@ -119,6 +120,8 @@ func esconder() -> void:
 	fuego = 0.0
 	electrico = 0.0
 	cargado = 0.0
+	ciego = 0.0
+	raiz = 0.0
 	lento = 0.0
 	_mostrar_estados(0.0)
 	_arena.emitting = false
@@ -163,7 +166,7 @@ func perder(nombre: String, velocidad: Vector3, id: int) -> void:
 
 ## Lugar, giro, paso, y cómo está.
 func foto() -> PackedFloat32Array:
-	var como := int(caido > 0.0) + 2 * int(sostenido) + 4 * int(fuego > 0.0) + 8 * int(volando) + 16 * int(frio > 0.1) + 32 * int(congelado > 0.0) + 64 * int(lento > 0.0) + 128 * int(electrico > 0.0) + 256 * int(cargado > 0.0) + 512 * int(_tambaleo > 0.3)
+	var como := int(caido > 0.0) + 2 * int(sostenido) + 4 * int(fuego > 0.0) + 8 * int(volando) + 16 * int(frio > 0.1) + 32 * int(congelado > 0.0) + 64 * int(lento > 0.0) + 128 * int(electrico > 0.0) + 256 * int(cargado > 0.0) + 512 * int(_tambaleo > 0.3) + 1024 * int(ciego > 0.0) + 2048 * int(raiz > 0.0)
 	return PackedFloat32Array([global_position.x, global_position.y, global_position.z, rotation.y, Vector2(andar.x, andar.z).length(), como])
 
 
@@ -182,6 +185,8 @@ func recibir_foto(f: PackedFloat32Array) -> void:
 	lento = 1.0 if como & 64 else 0.0
 	electrico = 1.0 if como & 128 else 0.0
 	cargado = 1.0 if como & 256 else 0.0
+	ciego = 1.0 if como & 1024 else 0.0
+	raiz = 1.0 if como & 2048 else 0.0
 	if como & 512:
 		_tambaleo = maxf(_tambaleo, 0.7)
 	_mostrar_frio()

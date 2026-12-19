@@ -8,6 +8,7 @@ const MAX_ROCAS := 14
 const MAX_ORBES := 60
 const DANO_A_MAGOS := 0.55  # un mago aguanta más que un dummy
 const ENTRE_GOLPES := 0.17
+const MAX_MUERTOS := 8  # cuántos levantados andan a la vez
 
 ## Lo que lleva un mago con la mente. Sólo lo sabe el que manda.
 class Agarre:
@@ -23,11 +24,14 @@ var _rocas: Array[Objeto] = []
 
 
 ## Corre en todas las máquinas: lo que se ve, en todas; lo que pega, sólo en la que manda.
-func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: int) -> void:
+func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: int, modo := Poderes.TOQUE) -> void:
 	var factor := potencia / cadena.size()
 	var golpes := Poderes.golpes(cadena)
 	var forma: int = cadena[0]
 	var dir := _plano(mira - mago.global_position, -mago.global_basis.z)
+	if modo == Poderes.MANTENIDO:
+		_apagar_sostenido(mago, cadena, factor, dir, hechizo)
+		return
 	if not Poderes.es_ayuda(forma) and forma != Poderes.TELEQUINESIS:
 		# La patada: cuanto más grande, más te tira.
 		mago.empujar(-dir * minf(17.0, 1.0 + 1.35 * potencia) + Vector3.UP * clampf(potencia - 4.0, 0.0, 10.0) * 0.6)
@@ -58,13 +62,13 @@ func _tanda(quien: int, desde: Variant, mira: Vector3, golpes: Array, factor: fl
 			return
 		var g := Golpe.de(golpes[i], factor)
 		var origen: Vector3 = desde if desde != null else mago.global_position + Vector3.UP * (1.2 + mago.altura)
-		_soltar_golpe(quien, origen, mago.mira if i > 0 and desde == null else mira, g, hash([hechizo, i]))
+		_soltar_golpe(quien, origen, mago.mira if i > 0 and desde == null else mira, g, hash([hechizo, i]), i)
 		if i > 0 and desde == null:
 			mago.sonar("lanzar", 1.2 + 0.05 * i, -9.0)
 			mago.pose = 1.3
 
 
-func _soltar_golpe(quien: int, origen: Vector3, mira: Vector3, g: Golpe, id: int) -> void:
+func _soltar_golpe(quien: int, origen: Vector3, mira: Vector3, g: Golpe, id: int, lugar := 0) -> void:
 	var dir := _plano(mira - origen, Vector3.FORWARD)
 	match g.forma:
 		Poderes.FUEGO:
@@ -83,6 +87,25 @@ func _soltar_golpe(quien: int, origen: Vector3, mira: Vector3, g: Golpe, id: int
 			_descarga(quien, origen, mira, g, id)
 		Poderes.PIEDRA:
 			_roca_del_cielo(quien, mira, dir, g, id)
+		Poderes.LUZ:  # varios golpes, varios haces en abanico
+			var haz := Haz.new()
+			haz.golpe = g
+			haz.quien = quien
+			haz.abre = 0.3 * _lado(lugar)
+			haz.dir = dir.rotated(Vector3.UP, haz.abre)
+			var m: Mago = Juego.actual.magos[quien]
+			if _plana(origen - m.global_position) > 0.4:  # sale de un doble
+				haz.desde = origen
+			Juego.actual.add_child(haz)
+			haz.armar()
+		Poderes.PLANTA:
+			var r := Raices.new()
+			r.golpe = g
+			r.quien = quien
+			r.dir = dir.rotated(Vector3.UP, 0.28 * _lado(lugar))
+			Juego.actual.add_child(r)
+			r.global_position = origen * Vector3(1, 0, 1) + r.dir * 0.9
+			r.armar()
 		Poderes.TELEQUINESIS:
 			if Red.manda():
 				_agarrar(quien, mira, g)
@@ -189,6 +212,41 @@ func _roca_del_cielo(quien: int, mira: Vector3, dir: Vector3, g: Golpe, id: int)
 			vieja.quitar()
 
 
+# --- Lo que se sostiene -------------------------------------------------------
+
+## El clic lo termina: las bolas del anillo salen disparadas, o un último latido más fuerte.
+func _apagar_sostenido(mago: Mago, cadena: Array, factor: float, dir: Vector3, hechizo: int) -> void:
+	mago.sacudir(0.3)
+	if cadena[0] == Poderes.VIDA:
+		if Red.manda():
+			latido(mago, cadena.size(), 2.0)
+		return
+	mago.sonar("lanzar", 0.7, -2.0)
+	var n := Anillo.cuantas(cadena)
+	for i in n:
+		var g := Golpe.con(cadena, factor * (0.8 + 0.3 * cadena.count(Poderes.FUEGO)))
+		g.fuerza = cadena.size() * 0.6
+		var va := dir.rotated(Vector3.UP, TAU * i / n)
+		_soltar_golpe(mago.quien, mago.global_position + Vector3.UP * 1.2 + va * 2.0, mago.global_position + va * 20.0, g, hash([hechizo, i]))
+
+
+## La curación alrededor: cada pulso acertado cura más, y al caído le va juntando hasta que vuelve.
+func latido(mago: Mago, n: int, veces: float) -> void:
+	var cuanto := (5.0 + 1.5 * n) * veces
+	for m: Mago in Juego.actual.magos.values():
+		if _plana(m.global_position - mago.global_position) > Aura.RADIO + 0.3:
+			continue
+		if not m.muerto:
+			if m.vida < Mago.VIDA_MAX:
+				Red.mundo("cura", [m.quien, cuanto])
+		elif m.espera_vida and m.nivel != Muertes.DESINTEGRADO:
+			m.junta += cuanto * (0.7 if m.nivel == Muertes.DESMEMBRADO else 1.5)
+			if m.junta >= Mago.JUNTA:
+				Red.mundo("revive", [m.quien, m.junta])
+			else:
+				Red.mundo("junta", [m.quien, m.junta])
+
+
 # --- Ayudas -----------------------------------------------------------------
 
 ## Cada eslabón de más la hace más grande o más larga, y nada más.
@@ -236,6 +294,35 @@ func _ayudar(mago: Mago, forma: int, potencia: float, mira: Vector3, dir: Vector
 			mago.sonar("vida", 0.9, -2.0)
 			if Red.manda():
 				_dar_vida(mago, potencia, mira)
+		Poderes.NECROMANCIA:
+			mago.sonar("necro", 0.9, 0.0)
+			j.efectos.brote(Poderes.NECROMANCIA, mira + Vector3.UP * 0.2, 24, 3.0, 0.9, 1.0)
+			if Red.manda():
+				_levantar(mago, potencia, mira, n)
+
+
+## Un muerto por eslabón, los que estén más cerca del cursor. El entero pelea y el que quedó en
+## pedazos se arrastra; del desintegrado no hay nada que levantar. Si sobran eslabones, duran más.
+func _levantar(mago: Mago, potencia: float, mira: Vector3, n: int) -> void:
+	var j := Juego.actual
+	var hay: Array = j.restos.keys().filter(func(k: int) -> bool:
+		var donde := j.lugar_resto(k)
+		return donde != Vector3.INF and _plana(donde - mira) < 3.5 + 0.5 * n)
+	hay.sort_custom(func(a: int, b: int) -> bool: return _plana(j.lugar_resto(a) - mira) < _plana(j.lugar_resto(b) - mira))
+	var andan := j.dummies.filter(func(d: Dummy) -> bool: return d.bando != 0 and not d.muerto).size()
+	hay = hay.slice(0, maxi(0, mini(n, MAX_MUERTOS - andan)))
+	if hay.is_empty():
+		Red.mundo("sin_muertos", [mago.quien])
+		return
+	var dura := 9.0 + 2.0 * potencia + 2.0 * (n - hay.size())
+	for k: int in hay:
+		var r: Dictionary = j.restos[k]
+		var cual := j.dummies.size()
+		for d in j.dummies:
+			if d is Enemigo and d.muerto and (d as Enemigo).tipo == r.tipo:
+				cual = d.indice
+				break
+		Red.mundo("zombi", [cual, r.tipo, _adentro(j.lugar_resto(k)) + Vector3.UP * 0.1, mago.quien, r.nivel, dura, k])
 
 
 ## Al aliado que apuntás le alarga el pulso; si no hay, frena a los bichos de la zona; si no hay
@@ -435,10 +522,13 @@ func tocar(n: Node3D, g: Golpe, dano: float, impulso: Vector3, quien: int, hacia
 		d.recibir(dano, impulso, g.muerte(), fuerza)
 		d.quemar(g.quema())
 		d.electrocutar(g.descarga())
+		if not d.muerto:
+			d.ciego = maxf(d.ciego, g.ciega())
+			d.raiz = maxf(d.raiz, g.clava() / sqrt(d.peso))
 		if g.mod(Poderes.PIEDRA) > 0:
 			d.caido = maxf(d.caido, minf(3.0, 0.5 + 0.35 * g.mod(Poderes.PIEDRA)) / d.peso)
 	elif n is Mago:
-		pegar(n as Mago, dano, impulso, quien, g.quema(), g.muerte(), fuerza, g.descarga())
+		pegar(n as Mago, dano, impulso, quien, g.quema(), g.muerte(), fuerza, g.descarga(), g.ciega(), g.clava())
 	elif n is Objeto:
 		var o := n as Objeto
 		o.sleeping = false
@@ -448,15 +538,15 @@ func tocar(n: Node3D, g: Golpe, dano: float, impulso: Vector3, quien: int, hacia
 
 
 ## Fuego amigo: lo decide el que manda, y el golpeado se lo aplica en su máquina.
-func pegar(m: Mago, dano: float, impulso: Vector3, quien: int, quema := 0.0, con := -1, fuerza := 1.0, descarga := 0.0) -> void:
+func pegar(m: Mago, dano: float, impulso: Vector3, quien: int, quema := 0.0, con := -1, fuerza := 1.0, descarga := 0.0, ciega := 0.0, clava := 0.0) -> void:
 	if Red.manda() and Red.se_lastiman() and not m.muerto:
-		Red.mundo("golpea", [m.quien, dano * DANO_A_MAGOS, impulso, quien, quema, con, fuerza, descarga])
+		Red.mundo("golpea", [m.quien, dano * DANO_A_MAGOS, impulso, quien, quema, con, fuerza, descarga, ciega, clava])
 
 
 ## Lo que le hace un bicho.
 func lastimar(m: Mago, dano: float, impulso: Vector3, con := -1, fuerza := 1.0) -> void:
 	if Red.manda() and not m.muerto:
-		Red.mundo("golpea", [m.quien, dano, impulso, 0, 0.0, con, fuerza, 0.0])
+		Red.mundo("golpea", [m.quien, dano, impulso, 0, 0.0, con, fuerza, 0.0, 0.0, 0.0])
 
 
 ## El rayo salta de uno a otro, y lleva los demás modificadores. Vuelve a pasar por el mismo si
@@ -493,7 +583,7 @@ func moviles(quien: int) -> Array[Node3D]:
 			if m.quien != quien and not m.muerto:
 				res.append(m)
 	for n in get_tree().get_nodes_in_group("movible"):
-		if n is Dummy and (n as Dummy).muerto:
+		if n is Dummy and ((n as Dummy).muerto or (n as Dummy).bando != 0):
 			continue
 		if not n.is_queued_for_deletion():
 			res.append(n as Node3D)

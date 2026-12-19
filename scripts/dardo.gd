@@ -8,7 +8,7 @@ const DANO := 20.0  # justo lo que corta una cadena
 
 var numero := 0
 var direccion := Vector3.FORWARD
-var quien := 0  # el mago que lo devolvió; 0 = todavía es del brujo
+var quien := 0  # el mago que lo devolvió, o el que levantó al brujo; 0 = es de un bicho
 var _vida := 3.2
 var _esfera := SphereShape3D.new()
 
@@ -45,10 +45,14 @@ func _physics_process(delta: float) -> void:
 	var no: Array[RID] = []
 	if quien == 0:
 		for d in Juego.actual.dummies:
-			no.append(d.get_rid())
+			if d.bando == 0:
+				no.append(d.get_rid())
 	else:
 		for m: Mago in Juego.actual.magos.values():
 			no.append(m.get_rid())
+		for d in Juego.actual.dummies:
+			if d.bando != 0:
+				no.append(d.get_rid())
 	consulta.exclude = no
 	consulta.collision_mask = 1
 	var toca := get_world_3d().direct_space_state.intersect_shape(consulta, 1)

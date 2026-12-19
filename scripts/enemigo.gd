@@ -4,7 +4,7 @@ extends Dummy
 ## Va por el que está más cerca, y más todavía por el que está cargando un hechizo grande.
 ## Piensa sólo en la máquina que manda; las demás lo copian.
 
-enum { DUENDE, BRUJO, OGRO }
+enum { DUENDE, BRUJO, OGRO, MUNECO }
 ## `peso` divide lo que lo empujan; `aviso` son los segundos que levanta los brazos antes de pegar.
 const TIPOS := [
 	{"nombre": "duende", "vida": 35.0, "peso": 0.7, "talla": 0.75, "rapidez": 4.4, "alcance": 1.3, "aviso": 0.35, "espera": 1.0, "dano": 7.0,
@@ -12,7 +12,9 @@ const TIPOS := [
 	{"nombre": "brujo", "vida": 55.0, "peso": 1.0, "talla": 1.0, "rapidez": 2.6, "alcance": 11.0, "aviso": 0.8, "espera": 2.6, "dano": 20.0,
 		"piel": Color(0.62, 0.6, 0.7), "ropa": Color(0.4, 0.14, 0.34), "pantalon": Color(0.24, 0.1, 0.24)},
 	{"nombre": "ogro", "vida": 280.0, "peso": 4.0, "talla": 1.75, "rapidez": 1.8, "alcance": 2.6, "aviso": 1.0, "espera": 1.6, "dano": 34.0,
-		"piel": Color(0.5, 0.42, 0.38), "ropa": Color(0.3, 0.3, 0.34), "pantalon": Color(0.22, 0.2, 0.22)}]
+		"piel": Color(0.5, 0.42, 0.38), "ropa": Color(0.3, 0.3, 0.34), "pantalon": Color(0.22, 0.2, 0.22)},
+	{"nombre": "muñeco", "vida": 60.0, "peso": 1.0, "talla": 1.0, "rapidez": 3.2, "alcance": 1.3, "aviso": 0.4, "espera": 1.0, "dano": 12.0,  # un dummy levantado
+		"piel": Color(0.86, 0.72, 0.45), "ropa": Color(0.72, 0.55, 0.32), "pantalon": Color(0.5, 0.36, 0.22)}]
 
 var tipo := DUENDE
 var _d: Dictionary
@@ -23,6 +25,9 @@ var _rodea := 0.0
 var _lado := Vector3.ZERO
 var _donde := Vector3.ZERO  # dónde cae el golpe que prepara
 var _quieto := 0.0
+var dura := 0.0  # segundos que le quedan a uno levantado
+var _humea: CPUParticles3D
+var _aro: MeshInstance3D  # en el piso, para no confundirlo con un enemigo
 
 
 func _ready() -> void:
@@ -64,7 +69,58 @@ func nacer(donde: Vector3) -> void:
 	_rodea = 0.0
 	lento = 0.0
 	tirador = 0
+	bando = 0
+	piel_muerta = Color(0, 0, 0, 0)
 	volver()
+
+
+## Lo levantan de entre los muertos, en todas las máquinas. Al que murió en pedazos le faltan las
+## piernas: se arrastra.
+func levantarse(donde: Vector3, de: int, como: int, segundos: float) -> void:
+	nacer(donde)
+	bando = de
+	dura = segundos
+	piel_muerta = Color(0.2, 0.24, 0.2, 0.78)
+	if como == Muertes.DESMEMBRADO:
+		for p: String in ["pierna_i", "pierna_d"]:
+			partes[p].visible = false
+	if _humea == null:
+		_humea = Efectos.estela(Poderes.NECROMANCIA, 0.35 * talla, 9)
+		_humea.position.y = 1.3 * talla
+		add_child(_humea)
+		_aro = MeshInstance3D.new()
+		var t := TorusMesh.new()
+		t.inner_radius = 0.62 * talla
+		t.outer_radius = 0.7 * talla
+		_aro.mesh = t
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Poderes.COLORES[Poderes.NECROMANCIA]
+		_aro.material_override = m
+		_aro.scale.y = 0.2
+		_aro.position.y = 0.05
+		add_child(_aro)
+	Juego.actual.efectos.brote(Poderes.NECROMANCIA, donde + Vector3.UP * 0.4, 30, 4.0, 0.8, 0.9)
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if _humea != null:
+		_humea.emitting = bando != 0 and not muerto
+		_aro.visible = _humea.emitting
+	if bando != 0 and not muerto and Red.manda():
+		dura -= delta
+		if dura <= 0.0:
+			_morir(Vector3.ZERO)
+
+
+## Un levantado no deja cuerpo: no se lo puede levantar dos veces.
+func _morir(impulso: Vector3, con := -1, fuerza := 1.0) -> void:
+	if bando != 0:
+		lento = 0.0
+		con = Poderes.NECROMANCIA
+		fuerza = 99.0
+	super(impulso, con, fuerza)
 
 
 func _tras_morir() -> void:
@@ -76,17 +132,29 @@ func _numerar() -> Dictionary:
 	return {}
 
 
-func _blanco() -> Mago:
-	var mejor: Mago = null
+## A quiénes les pega: los bichos, a los magos y a sus muertos; los muertos, a los bichos.
+func _rivales() -> Array[Cuerpo]:
+	var res: Array[Cuerpo] = []
+	if bando == 0:
+		for m: Mago in Juego.actual.magos.values():
+			if not m.muerto:
+				res.append(m)
+	for d in Juego.actual.dummies:
+		if not d.muerto and (d.bando == 0) != (bando == 0):
+			res.append(d)
+	return res
+
+
+func _blanco() -> Cuerpo:
+	var mejor: Cuerpo = null
 	var menos := 99999.0
-	for m: Mago in Juego.actual.magos.values():
-		if m.muerto:
-			continue
-		# Cargar los atrae.
-		var cuesta := m.global_position.distance_to(global_position) - 2.0 * minf(6.0, m.conjuro.cadena.size())
+	for c in _rivales():
+		var cuesta := c.global_position.distance_to(global_position)
+		if c is Mago:  # cargar los atrae
+			cuesta -= 2.0 * minf(6.0, (c as Mago).conjuro.cadena.size())
 		if cuesta < menos:
 			menos = cuesta
-			mejor = m
+			mejor = c
 	return mejor
 
 
@@ -103,8 +171,19 @@ func _decidir(delta: float) -> void:
 			_enfria = _d.espera
 			_pegar()
 		return
+	if ciego > 0.0:  # no ve a nadie: camina a los tumbos
+		_rodea -= delta
+		if _rodea <= 0.0:
+			_rodea = randf_range(0.4, 0.9)
+			_lado = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+		andar = _lado * _d.rapidez * 0.5 * ritmo
+		mirar(_lado, 0.15)
+		return
 	var m := _blanco()
-	if m == null:
+	var sigue := m == null and bando != 0  # sin nadie a quien pegarle, va con el que lo levantó
+	if sigue:
+		m = Juego.actual.magos.get(bando)
+	if m == null or (sigue and m.global_position.distance_to(global_position) < 3.5):
 		return
 	var hacia := (m.global_position - global_position) * Vector3(1, 0, 1)
 	var lejos := hacia.length()
@@ -112,7 +191,7 @@ func _decidir(delta: float) -> void:
 	if _rodea > 0.0:
 		_rodea -= delta
 		dir = (_lado + dir * 0.25).normalized()
-	elif lejos < _d.alcance and m.altura < 2.0 + _d.alcance:
+	elif not sigue and lejos < _d.alcance + (0.4 * m.talla if m is Dummy else 0.0) and m.altura < 2.0 + _d.alcance:
 		mirar(hacia, 0.3)
 		if _enfria <= 0.0:
 			_levantar(m.global_position * Vector3(1, 0, 1), null)
@@ -164,16 +243,21 @@ func _pegar() -> void:
 	var dir := ((_donde - global_position) * Vector3(1, 0, 1)).normalized()
 	match tipo:
 		BRUJO:
-			Red.mundo("dardo", [Red.nuevo_id(), global_position + Vector3.UP * 1.2 + dir * 0.7, dir])
+			Red.mundo("dardo", [Red.nuevo_id(), global_position + Vector3.UP * 1.2 + dir * 0.7, dir, bando])
 			return
 		OGRO:
 			Red.mundo("porrazo", [_donde])
 	if is_instance_valid(_pared):
 		Red.mundo("pared", [_pared.numero, dano * 0.2])
 		return
-	for m: Mago in Juego.actual.magos.values():
-		var fuera := (m.global_position - (_donde if tipo == OGRO else global_position)) * Vector3(1, 0, 1)
-		if m.muerto or m.altura > 2.5 or fuera.length() > (2.2 if tipo == OGRO else 1.8):
+	for c in _rivales():
+		var fuera := (c.global_position - (_donde if tipo == OGRO else global_position)) * Vector3(1, 0, 1)
+		if c.altura > 2.5 or fuera.length() > (2.2 if tipo == OGRO else 1.8) + (0.5 * (c as Dummy).talla if c is Dummy else 0.0):
 			continue
 		var empuja := dir * 15.0 + Vector3.UP * 6.0 if tipo == OGRO else dir * 5.0
-		Juego.actual.hechizos.lastimar(m, dano, empuja, Poderes.PIEDRA if tipo == OGRO else -1, 3.0 if tipo == OGRO else 1.0)
+		var con := Poderes.PIEDRA if tipo == OGRO else -1
+		if c is Mago:
+			Juego.actual.hechizos.lastimar(c as Mago, dano, empuja, con, 3.0 if tipo == OGRO else 1.0)
+		else:
+			(c as Dummy).tirador = bando
+			(c as Dummy).recibir(dano * (1.6 if bando != 0 else 1.0), empuja, con, 3.0 if tipo == OGRO else 1.0)

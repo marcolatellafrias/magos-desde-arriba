@@ -7,6 +7,7 @@ const RAPIDEZ := 6.0
 const VIDA_MAX := 100.0
 const CALMA := 4.0  # segundos sin que le peguen para empezar a curarse
 const CURA := 15.0  # por segundo
+const JUNTA := 45.0  # lo que hay que juntarle a un caído con la curación alrededor
 const LENTO := 1.6  # cuánto se estira el pulso cuando le dan tiempo
 const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 
@@ -27,6 +28,11 @@ var agarra := false  # tiene apretado el clic
 var sosteniendo := PackedInt32Array()  # lo que lleva con la mente
 var vida := VIDA_MAX
 var _calma := 0.0
+var junta := 0.0  # vida que le fue juntando la curación alrededor
+var _alumbra := 0.0  # le está saliendo un haz: mira para donde va
+var _rumbo := Vector3.FORWARD
+var _anillo: Anillo
+var _aura: Aura
 var portador := 0  # quién lleva lo que quedó de mí al altar
 var bebe := 0.0  # segundos que le quedan de bebé
 var _corrido := Vector3.INF  # lo empujaron estando quieto: se queda donde lo dejen
@@ -114,7 +120,7 @@ func empujar(impulso: Vector3) -> void:
 # --- Que le peguen -----------------------------------------------------------
 
 ## Llega en todas las máquinas; lo aplica la del golpeado.
-func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fuerza: float, descarga: float) -> void:
+func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fuerza: float, descarga: float, ciega := 0.0, clava := 0.0) -> void:
 	if muerto or _a_salvo > 0.0:
 		return
 	tirador = de
@@ -126,9 +132,11 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fue
 	_de = de
 	fuego = maxf(fuego, quema)
 	electrocutar(descarga)
+	ciego = maxf(ciego, ciega)
 	if impulso.length() > 4.0:
 		_revoleado = 2.0
 	empujar(impulso)
+	raiz = maxf(raiz, clava)
 	if dano > 0.0:
 		_calma = 0.0
 		if _soy_yo():
@@ -214,6 +222,7 @@ func _caer(impulso: Vector3, con: int, cuanto: int, de: int) -> void:
 	bebe = 0.0
 	talla = 1.0
 	portador = 0
+	junta = 0.0
 	morir_como(impulso, con, cuanto)
 	tiempo_extra = 0.0
 	conjuro.demorar(1.0)
@@ -316,7 +325,7 @@ func _estrellarse(perdida: float) -> void:
 # --- Para las otras máquinas -------------------------------------------------
 
 func estado() -> Array:
-	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 32 * int(congelado > 0.0) + 64 * int(electrico > 0.0) + 128 * int(cargado > 0.0) + 256 * int(_tambaleo > 0.3)
+	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 32 * int(congelado > 0.0) + 64 * int(electrico > 0.0) + 128 * int(cargado > 0.0) + 256 * int(_tambaleo > 0.3) + 512 * int(ciego > 0.0) + 1024 * int(raiz > 0.0)
 	return [global_position, rotation.y, andar, mira, como, conjuro.foto(), vida, fuego, frio]
 
 
@@ -335,6 +344,8 @@ func recibir_estado(d: Array) -> void:
 	congelado = 1.0 if d[4] & 32 else 0.0
 	electrico = 1.0 if d[4] & 64 else 0.0
 	cargado = 1.0 if d[4] & 128 else 0.0
+	ciego = 1.0 if d[4] & 512 else 0.0
+	raiz = 1.0 if d[4] & 1024 else 0.0
 	if d[4] & 256:
 		_tambaleo = maxf(_tambaleo, 0.7)
 	vida = d[6]
@@ -372,7 +383,7 @@ func suceso(que: String, d: Array) -> void:
 			agarra = true
 			mira = d[5]
 			_mira_meta = mira
-			_tirar(Array(d[1]), d[2], d[3], d[4], d[5], d[6])
+			_tirar(Array(d[1]), d[2], d[3], d[4], d[5], d[6], d[7])
 
 
 func _seguir_copia(delta: float) -> void:
@@ -424,6 +435,7 @@ func _process(delta: float) -> void:
 	else:
 		conjuro.seguir(delta)
 	circulo.actualizar(conjuro, global_position, delta)
+	_sostener(delta)
 	# Los poderes cargados giran alrededor, cada vez más rápido y más inestables.
 	var n := conjuro.cadena.size()
 	var espera := conjuro.tiempo / conjuro.periodo() if conjuro.figura == -1 else 0.0
@@ -449,6 +461,35 @@ func _process(delta: float) -> void:
 	_luz.position.y = 1.4 + altura
 	_luz.light_energy = move_toward(_luz.light_energy, n * 0.7 + maxf(0.0, mantiene) * 4.0, delta * 12.0)
 	pose = move_toward(pose, 1.5 if mantiene >= 0.0 else (0.75 * (1.0 - clampf(altura * 3.0, 0.0, 1.0)) if conjuro.activo() else 0.0), delta * 5.0)
+
+
+## Lo que se prende manteniendo vive mientras viva la cadena.
+func _sostener(delta: float) -> void:
+	var cual: int = conjuro.cadena[0] if conjuro.modo == Poderes.MANTENIDO and not conjuro.cadena.is_empty() and not muerto else -1
+	if cual == Poderes.FUEGO:
+		if _anillo == null:
+			_anillo = Anillo.new()
+			_anillo.mago = self
+			add_child(_anillo)
+		_anillo.seguir(conjuro.cadena)
+	elif _anillo != null:
+		_anillo.queue_free()
+		_anillo = null
+	if cual == Poderes.VIDA:
+		if _aura == null:
+			_aura = Aura.new()
+			add_child(_aura)
+		_aura.seguir(global_position, delta)
+	elif _aura != null:
+		_aura.queue_free()
+		_aura = null
+
+
+## Le sale un haz: gira con él, no con el mouse.
+func alumbrar(dir: Vector3) -> void:
+	_alumbra = 0.1
+	_rumbo = dir
+	pose = maxf(pose, 1.3)
 
 
 func _physics_process(delta: float) -> void:
@@ -501,15 +542,18 @@ func _moverse(delta: float) -> void:
 	var falta := destino - global_position
 	falta.y = 0.0
 	andar = Vector3.ZERO
+	_alumbra -= delta
 	if falta.length() > 0.15 and bloqueo <= 0.0:
 		# Una cadena grande pesa.
 		var rapidez := RAPIDEZ * maxf(0.5, 1.0 - 0.09 * conjuro.cadena.size())
 		if bebe > 0.0:
 			rapidez *= 1.35
+		if _alumbra > 0.0:
+			rapidez *= 0.5
 		rapidez *= [0.4, 0.7, 1.0][int(tiene("pierna_i")) + int(tiene("pierna_d"))]
 		andar = falta.normalized() * minf(rapidez, falta.length() / delta)
 	if caido <= 0.0 and electrico <= 0.0 and congelado <= 0.0:  # siempre de frente al mouse
-		mirar(mira - global_position, minf(1.0, 16.0 * delta))
+		mirar(_rumbo if _alumbra > 0.0 else mira - global_position, minf(1.0, 16.0 * delta))
 	marcha = -1.0 if andar.dot(-global_basis.z) < -0.1 else 1.0
 	var otro: Mago = Juego.actual.magos.get(_lo_lleva)
 	if sostenido and otro != null:
@@ -543,7 +587,7 @@ func _al_tocar(poder: int, calidad: int, indice: int) -> void:
 	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
 	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2, 1.335][indice]
 	sonar("nota", tono, -5.0 + n * 0.5)
-	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo", "tiempo", "vida"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
+	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo", "tiempo", "vida", "luz", "planta", "necro"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
 	if perfecto:
 		sonar("perfecto", tono, -7.0)
 	circulo.golpear(color, perfecto)
@@ -565,23 +609,29 @@ func _al_sumar(poder: int, calidad: int) -> void:
 		Red.contar("cerrada", [conjuro.foto(), poder, calidad])
 	var n := conjuro.cadena.size()
 	var perfecto := calidad == Conjuro.PERFECTO
+	if conjuro.modo == Poderes.MANTENIDO and conjuro.cadena[0] == Poderes.VIDA:
+		if _aura != null:
+			_aura.latir()
+		Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[Poderes.VIDA], Aura.RADIO, 0.45, 0.3)
+		if Red.manda():
+			Juego.actual.hechizos.latido(self, n, 1.3 if perfecto else 1.0)
 	var o := Efectos.nucleo(poder, 0.17 if perfecto else 0.12)
 	_orbes.add_child(o)
 	o.global_position = mano()
 	Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[poder], 1.0 + n * 0.4, 0.3, 0.12 + n * 0.05)
 
 
-func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool) -> void:
+func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool, modo: int) -> void:
 	_apuntar()
 	if bebe > 0.0:
 		potencia *= 0.5
 	_tirados += 1
 	var hechizo := quien * 100000 + _tirados
-	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo])
-	_tirar(cadena, potencia, calidad, abierta, mira, hechizo)
+	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo, modo])
+	_tirar(cadena, potencia, calidad, abierta, mira, hechizo, modo)
 
 
-func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde: Vector3, hechizo: int) -> void:
+func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde: Vector3, hechizo: int, modo: int) -> void:
 	_vaciar_orbes()
 	mirar(adonde - global_position)
 	pose = 1.4
@@ -593,7 +643,7 @@ func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde:
 	if calidad == Conjuro.PERFECTO:
 		sonar("perfecto", 0.75, -3.0)
 		circulo.golpear(Poderes.COLORES[cadena[0]], true)
-	Juego.actual.hechizos.lanzar(self, cadena, potencia, adonde, hechizo)
+	Juego.actual.hechizos.lanzar(self, cadena, potencia, adonde, hechizo, modo)
 
 
 ## La pifia crece con lo que tenías cargado: de un puf a tirarte al piso con el elemento encima,
@@ -637,6 +687,10 @@ func _al_pifiar(cadena: Array, motivo: String) -> void:
 			electrocutar(0.35 * n)
 		Poderes.HIELO:
 			congelado = minf(3.0, 0.5 * n)
+		Poderes.LUZ:
+			ciego = 0.8 + 0.5 * n
+		Poderes.PLANTA:
+			raiz = 0.8 + 0.5 * n
 
 
 func _vaciar_orbes() -> void:

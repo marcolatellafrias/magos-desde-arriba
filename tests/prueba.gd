@@ -21,8 +21,9 @@ func tecla(p: int, apretada := true) -> void:
 func figura(p: int) -> void:
 	var c = j.mago.conjuro
 	await tecla(p)
+	if c.duda: await tecla(p, false)
 	while c.figura == p:
-		var n = c.FIGURAS[p][c.indice]
+		var n = c.notas()[c.indice]
 		while c.figura == p and c.tiempo < n[0] * c.periodo(): await process_frame
 		if c.figura == p: await tecla(p, n[1] == 0)
 func clic() -> void:
@@ -170,7 +171,7 @@ func correr() -> void:
 	# lanzar con una cadena abierta
 	await figura(0); await hasta_pulso(); await figura(0); await hasta_pulso(); await tecla(3); await foto("abierta")
 	var sale := []
-	c.lanzado.connect(func(_c, pot, _q, ab): sale.append_array([ab, pot]), CONNECT_ONE_SHOT)
+	c.lanzado.connect(func(_c, pot, _q, ab, _m): sale.append_array([ab, pot]), CONNECT_ONE_SHOT)
 	await clic()
 	ver(sale[0] == true and sale[1] < 1.4, "abierta sale a medias (%.2f)" % sale[1])
 	await esperar(3.0)
@@ -189,6 +190,7 @@ func correr() -> void:
 	c.limite = 0
 	# caminar, sin rocas en el medio
 	for o in j.cosas.values(): if o.mass > 2.5: o.quitar()
+	j.mago.global_position = Vector3(0, 0, 5)  # el retroceso lo pudo dejar lejos
 	j.mago.destino = Vector3(-3, 0, 3)
 	await esperar(2.5)
 	if j.mago.global_position.distance_to(Vector3(-3, 0, 3)) >= 0.4:

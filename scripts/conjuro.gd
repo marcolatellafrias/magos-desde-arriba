@@ -7,7 +7,7 @@ extends RefCounted
 
 signal nota(poder: int, calidad: int, indice: int)  # cada tecla acertada
 signal cerrada(poder: int, calidad: int)  # cadena completa
-signal lanzado(cadena: Array, potencia: float, calidad: int, abierta: bool)
+signal lanzado(cadena: Array, potencia: float, calidad: int, abierta: bool, modo: int)
 signal pifia(cadena: Array, motivo: String)
 signal pulso(fuerte: bool)
 signal llena
@@ -27,7 +27,13 @@ const FIGURAS: Array[Array] = [
 	[[2.0, TOCAR]],  # portal: dos bien separados, entrada y salida
 	[[2.0, SOLTAR]],  # hielo: mantener dos pulsos
 	[[1.0, TOCAR], [2.0, TOCAR]],  # tiempo: un péndulo, parejo
-	[[0.5, TOCAR], [1.5, TOCAR], [2.0, TOCAR]]]  # vida: dos latidos
+	[[0.5, TOCAR], [1.5, TOCAR], [2.0, TOCAR]],  # vida: dos latidos
+	[[1.0, SOLTAR], [1.5, TOCAR]],  # luz: mantener, y un toque que la suelta
+	[[1.0, TOCAR], [1.5, TOCAR]],  # planta: lento, y brota
+	[[1.5, TOCAR], [2.0, TOCAR]]]  # necromancia: golpean la puerta, y contestan
+## El segundo hechizo de un elemento: empieza manteniendo. Una vez prendido, cada eslabón de ese
+## elemento es un toque por pulso, y así se sostiene.
+const MANTENER := {Poderes.FUEGO: [[1.0, SOLTAR]], Poderes.VIDA: [[1.0, SOLTAR]]}
 
 const PULSOS_DE_ESPERA := 3  # pulsos que aguanta la cadena sin que hagas nada
 const PERIODO := 0.85
@@ -46,6 +52,8 @@ var racha := 0  # hechizos seguidos sin perder el ritmo
 var espera_racha := -1.0  # tiempo desde el último lanzamiento a ritmo (-1 = no hay)
 var figura := -1  # poder que se está tocando (-1 = ninguno)
 var indice := 0  # qué nota de la figura viene
+var modo := Poderes.TOQUE  # cómo empezó la cadena
+var duda := false  # apretó el primero y todavía no se sabe si es un toque o si mantiene
 var lento := 1.0  # cuánto más largo es cada pulso: un aliado le dio tiempo
 var _puntos: Array[int] = []
 
@@ -62,7 +70,7 @@ func demorar(cuanto: float) -> void:
 
 ## Todo lo que hace falta para dibujarlo en otra máquina.
 func foto() -> Array:
-	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha, lento]
+	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha, lento, modo, duda]
 
 
 func copiar(f: Array) -> void:
@@ -74,8 +82,27 @@ func copiar(f: Array) -> void:
 	espera_racha = f[5]
 	racha = f[6]
 	lento = f[7]
-	if figura != -1 and indice >= FIGURAS[figura].size():  # justo la terminó
+	modo = f[8]
+	duda = f[9]
+	if figura != -1 and indice >= notas().size():  # justo la terminó
 		figura = -1
+
+
+## Las notas del eslabón `i`, si es de ese poder.
+func notas_de(i: int, poder: int) -> Array:
+	if modo == Poderes.MANTENIDO:
+		if i == 0:
+			return MANTENER[poder]
+		if poder == cadena[0]:
+			return []
+	return FIGURAS[poder]
+
+
+## Las del que se está tocando.
+func notas() -> Array:
+	if figura == -1:
+		return []
+	return MANTENER[figura] if duda else notas_de(cadena.size(), figura)
 
 
 ## El de un amigo sólo deja correr el tiempo: los aciertos y las pifias los cuenta su máquina.
@@ -112,7 +139,7 @@ func _calificar(error: float, margen: float) -> int:
 ## Qué tan bien saldría apretar ahora mismo.
 func ahora() -> int:
 	if figura != -1:
-		var cuando: float = FIGURAS[figura][indice][0]
+		var cuando: float = notas()[indice][0]
 		return _calificar(tiempo / periodo() - cuando, MARGEN_BIEN)
 	return calidad_de(tiempo if activo() else maxf(0.0, espera_racha))
 
@@ -122,9 +149,9 @@ func proximas() -> Array:
 	var res := []
 	var t := (tiempo if activo() else espera_racha) / periodo()
 	if figura != -1:
-		var notas := FIGURAS[figura]
-		for i in range(indice, notas.size()):
-			res.append([notas[i][0] - t, notas[i][1]])
+		var suyas := notas()
+		for i in range(indice, suyas.size()):
+			res.append([suyas[i][0] - t, suyas[i][1]])
 	else:
 		var n := maxf(1.0, ceilf(t - MARGEN_BIEN))
 		res.append([n - t, TOCAR])
@@ -134,10 +161,10 @@ func proximas() -> Array:
 
 ## De 0 a 1, cuánto va de la nota que se está manteniendo (-1 si no hay).
 func mantenido() -> float:
-	if figura == -1 or FIGURAS[figura][indice][1] != SOLTAR:
+	if figura == -1 or notas()[indice][1] != SOLTAR or (duda and tiempo < 0.2 * periodo()):
 		return -1.0
-	var desde: float = FIGURAS[figura][indice - 1][0] if indice > 0 else 0.0
-	var hasta: float = FIGURAS[figura][indice][0]
+	var desde: float = notas()[indice - 1][0] if indice > 0 else 0.0
+	var hasta: float = notas()[indice][0]
 	return clampf((tiempo / periodo() - desde) / (hasta - desde), 0.0, 1.0)
 
 
@@ -155,7 +182,7 @@ func avanzar(delta: float) -> void:
 	if floorf(tiempo / medio) > antes:
 		pulso.emit(posmod(int(floorf(tiempo / medio)), 2) == 0)
 	if figura != -1:
-		var n: Array = FIGURAS[figura][indice]
+		var n: Array = notas()[indice]
 		if tiempo / periodo() > n[0] + MARGEN_BIEN:
 			_fallar("No soltaste a tiempo" if n[1] == SOLTAR else "Se te pasó")
 	elif tiempo > periodo() * (PULSOS_DE_ESPERA + MARGEN_BIEN):
@@ -163,10 +190,12 @@ func avanzar(delta: float) -> void:
 
 
 func presionar(poder: int) -> void:
+	if duda:  # todavía no había levantado el dedo del anterior
+		_fue_toque()
 	if figura != -1:
 		if poder != figura:
 			_fallar("Tecla equivocada")
-		elif FIGURAS[figura][indice][1] == TOCAR:
+		elif notas()[indice][1] == TOCAR:
 			_juzgar()
 		return
 	if not Poderes.se_mezcla(cadena, poder):
@@ -191,29 +220,44 @@ func presionar(poder: int) -> void:
 			return
 		# El pulso manda, no el dedo: así el ritmo no se corre.
 		tiempo -= maxf(1.0, roundf(tiempo / periodo())) * periodo()
+	duda = cadena.is_empty() and MANTENER.has(poder)
 	figura = poder
 	indice = 0
 	_puntos = [calidad]
 	nota.emit(poder, calidad, 0)
-	if FIGURAS[poder].is_empty():
+	if notas().is_empty():
 		_completar(0.0)
 
 
 func soltar(poder: int) -> void:
-	if figura != -1 and poder == figura and FIGURAS[figura][indice][1] == SOLTAR:
+	if figura == -1 or poder != figura:
+		return
+	if duda:
+		if tiempo / periodo() < 1.0 - MARGEN_BIEN:
+			_fue_toque()
+			return
+		duda = false
+		modo = Poderes.MANTENIDO
+	if notas()[indice][1] == SOLTAR:
 		_juzgar()
+
+
+func _fue_toque() -> void:
+	duda = false
+	if FIGURAS[figura].is_empty():
+		_completar(0.0)
 
 
 func _juzgar() -> void:
 	var calidad := ahora()
 	if calidad == MAL:
-		_fallar("Soltaste antes" if FIGURAS[figura][indice][1] == SOLTAR else "Muy pronto")
+		_fallar("Soltaste antes" if notas()[indice][1] == SOLTAR else "Muy pronto")
 		return
 	_puntos.append(calidad)
 	indice += 1
 	nota.emit(figura, calidad, indice)
-	if indice >= FIGURAS[figura].size():
-		_completar(FIGURAS[figura][-1][0] * periodo())
+	if indice >= notas().size():
+		_completar(notas()[-1][0] * periodo())
 
 
 func _completar(dura: float) -> void:
@@ -222,7 +266,7 @@ func _completar(dura: float) -> void:
 	for p in _puntos:
 		total += 1.6 if p == PERFECTO else 1.0
 	# Las figuras largas son más difíciles y valen más.
-	suma += total / _puntos.size() * (1.0 + 0.15 * FIGURAS[poder].size())
+	suma += total / _puntos.size() * (1.0 + 0.15 * notas().size())
 	var calidad: int = _puntos.min()
 	cadena.append(poder)
 	calidades.append(calidad)
@@ -236,6 +280,8 @@ func _completar(dura: float) -> void:
 func lanzar() -> void:
 	if not activo():
 		return
+	if duda:
+		_fue_toque()
 	if cadena.is_empty():
 		_fallar("No la cerraste")
 		return
@@ -247,9 +293,10 @@ func lanzar() -> void:
 	if abierta:
 		potencia *= CASTIGO_ABIERTA
 	var c := cadena.duplicate()
+	var m := modo
 	_vaciar()
 	espera_racha = 0.0 if calidad != MAL else -1.0
-	lanzado.emit(c, potencia, calidad, abierta)
+	lanzado.emit(c, potencia, calidad, abierta, m)
 
 
 func _fallar(motivo: String) -> void:
@@ -270,6 +317,8 @@ func cortar() -> void:
 
 
 func _vaciar() -> void:
+	modo = Poderes.TOQUE
+	duda = false
 	cadena.clear()
 	calidades.clear()
 	figura = -1

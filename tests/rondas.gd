@@ -7,7 +7,7 @@ func bicho(tipo: int, donde: Vector3):
 	return j.dummies[i]
 func vaciar() -> void:
 	for x in j.dummies: x.esconder()
-	for q in ["orbe", "doble", "puertas", "muro", "dardo"]:
+	for q in ["orbe", "doble", "puertas", "muro", "dardo", "haz", "raices"]:
 		for n in puestos(q): n.queue_free()
 	var m = j.mago
 	m.conjuro.cortar(); m.conjuro.demorar(1.0); m.tiempo_extra = 0.0; m.vida = 100.0; m.caido = 0.0; m.empuje = Vector3.ZERO; m.fuego = 0.0

@@ -15,7 +15,7 @@ func golpes(ps: Array) -> Array: return load("res://scripts/poderes.gd").golpes(
 func puestos(q: String) -> Array: return get_nodes_in_group(q)
 ## Vuelve todo a su lugar, con un solo dummy en (0, 0, -3) y el mago en (0, 0, 5).
 func limpio() -> void:
-	for q in ["orbe", "doble", "puertas", "muro", "dardo"]:
+	for q in ["orbe", "doble", "puertas", "muro", "dardo", "haz", "raices"]:
 		for n in puestos(q): n.queue_free()
 	for c in j.cosas.values():
 		if is_instance_valid(c) and c.get("mass") != null: c.quitar()

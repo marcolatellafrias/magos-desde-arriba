@@ -20,6 +20,7 @@ var _tumba := 1.45  # de espaldas; negativo, de boca
 var _manto: StandardMaterial3D
 var _chispea := 0.0
 var _llama: CPUParticles3D
+var _copa: Node3D  # el arbolito que le crece
 
 
 static func de(c: Cuerpo, con_: int, impulso: Vector3) -> Cadaver:
@@ -96,9 +97,48 @@ func _empezar() -> void:
 			_parado = 1.2
 			v *= 0.1
 			j.sonidos.tocar("tiempo", 0.6, -2.0)
+		Poderes.LUZ:  # queda blanco, de pie, y después se cae
+			_parado = 1.0
+			v *= 0.3
+			_manto.emission = Color(1.0, 0.95, 0.75)
+			_manto.albedo_color.a = 0.9
+			j.sonidos.tocar("luz", 0.8, -3.0)
+		Poderes.PLANTA:  # se vuelve un arbolito
+			_parado = 99999.0
+			v = Vector3.ZERO
+			_metas = {"brazo_i": Vector3(2.7, 0, -0.7), "brazo_d": Vector3(2.5, 0, 0.8), "pierna_i": Vector3.ZERO, "pierna_d": Vector3.ZERO, "cabeza": Vector3(0.5, 0, 0)}
+			_echar_ramas()
+			j.sonidos.tocar("planta", 0.8, 0.0)
 	if not con in Muertes.SECAS:
 		j.efectos.sangrar(medio, v, 6)
 	j.efectos.sacudir(0.12)
+
+
+## Copa, raíces y, si era un bicho, un tronco que tapa tiros.
+func _echar_ramas() -> void:
+	_copa = Node3D.new()
+	add_child(_copa)
+	_copa.global_position = _raiz.global_position
+	for i in 6:
+		var h := MeshInstance3D.new()
+		h.mesh = Efectos.piedra(i)
+		h.material_override = Efectos.mate(Color(0.2, 0.42, 0.12).lightened(0.08 * (i % 3)))
+		h.position = Vector3(cos(i * 1.9) * 0.5, 1.9 + 0.35 * (i % 3), sin(i * 1.9) * 0.5) * talla
+		h.scale = Vector3.ONE * 0.05
+		_copa.add_child(h)
+		h.create_tween().tween_property(h, "scale", Vector3.ONE * randf_range(0.8, 1.15) * talla, 0.5 + 0.1 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in 6:
+		Raices.espina(Vector3(cos(i * 1.05), 0, sin(i * 1.05)) * 0.35 * talla, 0.7 * talla, 0.0, _copa)
+	if mago == null:
+		var tronco := StaticBody3D.new()
+		var forma := CollisionShape3D.new()
+		var c := CylinderShape3D.new()
+		c.radius = 0.4 * talla
+		c.height = 2.4 * talla
+		forma.shape = c
+		forma.position.y = 1.2 * talla
+		tronco.add_child(forma)
+		_copa.add_child(tronco)
 
 
 func _physics_process(delta: float) -> void:
@@ -138,6 +178,15 @@ func _physics_process(delta: float) -> void:
 			var k := clampf(_t / 1.2, 0.0, 1.0)
 			for p: String in _partes:
 				_partes[p].scale = Vector3.ONE.lerp({"cabeza": Vector3(0.8, 0.9, 0.8), "torso": Vector3(0.7, 1, 0.5)}.get(p, Vector3(0.45, 1, 0.45)), k)
+	if con == Poderes.LUZ:
+		_manto.emission = _manto.emission.lerp(Color.BLACK, minf(1.0, 1.6 * delta))
+	if con == Poderes.PLANTA:
+		_copa.global_position = _raiz.global_position
+		for p: String in _metas:
+			_partes[p].rotation = _partes[p].rotation.lerp(_metas[p], f)
+		if mago == null and _t > 14.0:
+			_talar()
+		return
 	if con == Poderes.HIELO:
 		if mago == null and _t > 12.0:
 			romper(Vector3.ZERO)
@@ -202,11 +251,20 @@ func golpear(donde: Vector3, radio: float, fuerza: float, dir := Vector3.ZERO) -
 	var sale := (fuera.normalized() if dir == Vector3.ZERO else dir) * (3.0 + fuerza) + Vector3.UP * minf(8.0, 2.0 + fuerza * 0.6)
 	if con == Poderes.HIELO:
 		romper(sale)
+	elif con == Poderes.PLANTA:
+		if fuerza >= 3.0 and mago == null:
+			_talar()
 	elif fuerza >= Muertes.DESHACE and mago == null:
 		Muertes.desintegrar(_raiz.global_position, con, sale, talla)
 		queue_free()
 	else:
 		v += sale
+
+
+func _talar() -> void:
+	Juego.actual.efectos.brote(Poderes.PLANTA, _copa.global_position + Vector3.UP * 1.6 * talla, 45, 5.0, 0.7, 0.9)
+	Juego.actual.sonidos.tocar("planta", 1.3, -6.0)
+	queue_free()
 
 
 func romper(sale: Vector3) -> void:

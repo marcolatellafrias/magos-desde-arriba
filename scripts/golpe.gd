@@ -42,6 +42,18 @@ func descarga() -> float:
 	return 0.0 if n == 0 else minf(1.4, 0.4 + 0.15 * n)
 
 
+## Segundos que encandila: pierde de vista a su blanco.
+func ciega() -> float:
+	var n := _c[Poderes.LUZ]
+	return 0.0 if n == 0 else minf(6.0, 1.0 + 0.6 * n)
+
+
+## Segundos que queda clavado en el lugar.
+func clava() -> float:
+	var n := _c[Poderes.PLANTA]
+	return 0.0 if n == 0 else minf(6.0, 0.8 + 0.6 * n)
+
+
 func tiene_mods() -> bool:
 	return cadena.any(func(p: int) -> bool: return p != forma)
 

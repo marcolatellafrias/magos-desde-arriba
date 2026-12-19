@@ -97,7 +97,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			_correr(d)
 			var local := to_local(d.global_position)
-			if toca and absf(local.x) < ancho / 2.0 + 0.8 and absf(local.z) < 0.8 + 0.7 * d.talla:
+			if toca and d.bando == 0 and absf(local.x) < ancho / 2.0 + 0.8 and absf(local.z) < 0.8 + 0.7 * d.talla:
 				d.enfriar(0.3 / d.peso)
 	var mio := Juego.actual.mago
 	if not mio.muerto and _correr(mio):

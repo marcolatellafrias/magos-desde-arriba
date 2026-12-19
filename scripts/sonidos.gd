@@ -71,6 +71,19 @@ func _ready() -> void:
 			if u > 0.0:
 				res += _s(55, u) * exp(-u * 16.0) * 0.7
 		return res)
+	# La luz es vidrio sostenido; la planta, madera que se retuerce; la necromancia, un lamento.
+	_tono("luz", 0.9, func(t: float) -> float:
+		return (_sierra(147.0 * t) * 0.35 + _s(588, t) * 0.5 + 0.5 * _s(591.5, t) + 0.4 * _s(882, t) + _ruido() * 0.12) * minf(1.0, t * 16.0) * minf(1.0, (0.9 - t) * 4.0) * 0.22)
+	var cruje := [0.0, 0.0]
+	_tono("planta", 0.9, func(t: float) -> float:
+		if randf() < 0.02 * exp(-t * 2.0):
+			cruje[0] = randf_range(0.5, 1.0)
+		cruje[0] *= 0.985
+		cruje[1] = lerpf(cruje[1], _ruido(), 0.25)
+		return cruje[1] * cruje[0] * 1.5 + sin(TAU * (70.0 * t + 26.0 * t * t)) * exp(-t * 5.0) * 0.5)
+	_tono("necro", 1.6, func(t: float) -> float:
+		var f := 92.0 * t - 11.0 * t * t + 0.35 * _s(4.5, t)
+		return (_sierra(f) + 0.8 * _sierra(f * 1.06) + 0.5 * _s(46, t)) * minf(1.0, t * 5.0) * exp(-t * 2.0) * 0.3)
 	_filtrado("chof", 0.22, 0.4, 16.0, 45.0)
 	_filtrado("golpe", 0.35, 0.08, 12.0, 46.0)
 	_filtrado("explosion", 2.2, 0.11, 2.3, 36.0)

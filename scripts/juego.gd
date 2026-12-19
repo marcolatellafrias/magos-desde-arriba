@@ -15,6 +15,8 @@ var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
 var inventario: PanelInventario
+var restos := {}  # número -> un muerto que se puede levantar: tipo, nivel, dónde, hasta cuándo
+var _muertes := 0
 var bajas := {}  # jugador -> a cuántos mató
 var _ambiental: Environment
 var _sol: DirectionalLight3D
@@ -241,6 +243,25 @@ func _sacar_orbe(hechizo: int) -> void:
 			o.queue_free()
 
 
+## Las muertes llegan en el mismo orden a todas las máquinas: alcanza con contarlas.
+func _anotar_resto(d: Dummy, cuanto: int) -> void:
+	_muertes += 1
+	if d.bando != 0 or cuanto == Muertes.DESINTEGRADO:
+		return
+	restos[_muertes] = {"tipo": (d as Enemigo).tipo if d is Enemigo else Enemigo.MUNECO, "nivel": cuanto, "donde": d.global_position,
+		"hasta": Time.get_ticks_msec() + 14000, "cadaver": d._cadaver if cuanto == Muertes.ENTERO else null}
+	if restos.size() > 30:
+		restos.erase(restos.keys()[0])
+
+
+## Dónde está ese muerto; INF si ya no está.
+func lugar_resto(k: int) -> Vector3:
+	var r: Dictionary = restos[k]
+	if r.nivel == Muertes.ENTERO:
+		return r.cadaver.donde() if is_instance_valid(r.cadaver) and not r.cadaver.is_queued_for_deletion() else Vector3.INF
+	return r.donde if Time.get_ticks_msec() < r.hasta else Vector3.INF
+
+
 ## Lo que decide el que manda y pasa en todas las máquinas.
 func pasar(que: String, d: Array) -> void:
 	match que:
@@ -264,6 +285,29 @@ func pasar(que: String, d: Array) -> void:
 				dummies.append(nuevo)
 				add_child(nuevo)
 			(dummies[d[0]] as Enemigo).nacer(d[2])
+		"zombi":  # cuál, tipo, dónde, de quién, cómo había quedado, cuánto dura, qué muerto era
+			if d[0] >= dummies.size():
+				var nuevo := Enemigo.new()
+				nuevo.tipo = d[1]
+				nuevo.indice = dummies.size()
+				dummies.append(nuevo)
+				add_child(nuevo)
+			if restos.has(d[6]):
+				if is_instance_valid(restos[d[6]].cadaver):
+					restos[d[6]].cadaver.queue_free()
+				restos.erase(d[6])
+			(dummies[d[0]] as Enemigo).levantarse(d[2], d[3], d[4], d[5])
+			sonidos.tocar("necro", randf_range(1.2, 1.6), -7.0)
+		"sin_muertos":
+			if magos.has(d[0]):
+				magos[d[0]].decir("No hay muertos cerca del cursor", Poderes.COLORES[Poderes.NECROMANCIA].lightened(0.3), 1)
+		"chispazo":
+			efectos.brote(d[1], d[0], 12, 6.0, 0.5, 0.4)
+			sonidos.tocar("fuego", 1.5, -8.0)
+		"junta":  # a quién, cuánto lleva juntado
+			if magos.has(d[0]):
+				magos[d[0]].junta = d[1]
+				efectos.brote(Poderes.VIDA, magos[d[0]].global_position + Vector3.UP * 0.6, 16, 3.0, 0.6, 0.7)
 		"bicho_levanta":
 			if d[0] < dummies.size():
 				(dummies[d[0]] as Enemigo).levantar(d[1], d[2])
@@ -272,10 +316,11 @@ func pasar(que: String, d: Array) -> void:
 			efectos.humo(d[0] + Vector3.UP * 0.3, 8, 0.8, Color(0.45, 0.42, 0.4))
 			efectos.sacudir(0.25)
 			sonidos.tocar("golpe", 0.5, 0.0)
-		"dardo":  # número, dónde, para dónde
+		"dardo":  # número, dónde, para dónde, de quién (0: de un bicho)
 			var dardo := Dardo.new()
 			dardo.numero = d[0]
 			dardo.direccion = d[2]
+			dardo.quien = d[3]
 			add_child(dardo)
 			dardo.global_position = d[1]
 			sonidos.tocar("lanzar", 1.5, -8.0)
@@ -342,13 +387,14 @@ func pasar(que: String, d: Array) -> void:
 			hud.numero(d[0], d[1])
 		"dummy_muere":
 			dummies[d[0]].morir(d[1], d[2], d[3], d[4])
+			_anotar_resto(dummies[d[0]], d[3])
 		"dummy_vuelve":
 			dummies[d[0]].volver()
 		"dummy_pierde":
 			dummies[d[0]].perder(d[1], d[2], d[3])
-		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende, elemento, fuerza, descarga
+		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende, elemento, fuerza, descarga, ciega, clava
 			if magos.has(d[0]):
-				magos[d[0]].recibir(d[1], d[2], d[3], d[4], d[5], d[6], d[7])
+				magos[d[0]].recibir(d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9])
 		"nada", "agarra", "suelta":
 			var m: Mago = magos.get(d[0])
 			if m == null:

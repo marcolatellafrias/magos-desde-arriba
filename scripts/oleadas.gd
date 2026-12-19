@@ -115,7 +115,7 @@ func _physics_process(delta: float) -> void:
 		_armar()
 	var vivos := 0
 	for d in j.dummies:
-		vivos += int(d is Enemigo and not d.muerto)
+		vivos += int(d is Enemigo and not d.muerto and d.bando == 0)
 	_proximo -= delta
 	if not _cola.is_empty() and _proximo <= 0.0 and vivos < A_LA_VEZ:
 		_proximo = 0.5
