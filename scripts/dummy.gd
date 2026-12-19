@@ -10,9 +10,7 @@ var carga := {}  # hechizo que lleva encima si lo tiran con telequinesis
 var indice := 0  # cuál es, para las otras máquinas
 var _copia := Copia.new()
 var _desarmando := false
-var tirador := 0
 var _calma := 0.0
-var _fuego := 0.0
 var _llama: CPUParticles3D
 
 
@@ -34,6 +32,9 @@ func recibir(dano: float, impulso: Vector3) -> void:
 	if muerto or not Red.manda():
 		return
 	mirar(-impulso)
+	if congelado > 0.0 and dano >= 10.0:  # congelado se rompe
+		congelado = 0.01
+		dano *= 1.6
 	empujar(impulso)
 	var antes := vida
 	vida -= dano
@@ -55,14 +56,14 @@ func recibir(dano: float, impulso: Vector3) -> void:
 
 func quemar(segundos: float) -> void:
 	if not muerto:
-		_fuego = maxf(_fuego, segundos)
+		fuego = maxf(fuego, segundos)
 
 
 func _morir(impulso: Vector3, dano: float) -> void:
 	var ids := {}
 	for nombre: String in PARTES:
 		ids[nombre] = Red.nuevo_id()
-	_fuego = 0.0
+	fuego = 0.0
 	carga = {}
 	Red.mundo("dummy_muere", [indice, impulso * 0.6, 3.0 + minf(9.0, dano * 0.06), ids])
 	await get_tree().create_timer(2.2).timeout
@@ -84,6 +85,9 @@ func morir(impulso: Vector3, dispersion: float, ids: Dictionary) -> void:
 	_desarmando = false
 	_ids = {}
 	_llama.emitting = false
+	congelado = 0.0
+	frio = 0.0
+	_mostrar_frio()
 	Juego.actual.efectos.sacudir(0.25)
 	Juego.actual.sonidos.tocar("golpe", 0.6, -4.0)
 
@@ -105,7 +109,7 @@ func perder(nombre: String, velocidad: Vector3, id: int) -> void:
 
 ## Lugar, giro, paso, y cómo está.
 func foto() -> PackedFloat32Array:
-	var como := int(caido > 0.0) + 2 * int(sostenido) + 4 * int(_fuego > 0.0) + 8 * int(volando)
+	var como := int(caido > 0.0) + 2 * int(sostenido) + 4 * int(fuego > 0.0) + 8 * int(volando) + 16 * int(frio > 0.1) + 32 * int(congelado > 0.0)
 	return PackedFloat32Array([global_position.x, global_position.y, global_position.z, rotation.y, Vector2(andar.x, andar.z).length(), como])
 
 
@@ -117,8 +121,11 @@ func recibir_foto(f: PackedFloat32Array) -> void:
 	var como := int(f[5])
 	caido = 0.3 if como & 1 else 0.0
 	sostenido = como & 2 != 0
-	_fuego = 1.0 if como & 4 else 0.0
+	fuego = 1.0 if como & 4 else 0.0
 	volando = como & 8 != 0
+	frio = 0.5 if como & 16 else 0.0
+	congelado = 1.0 if como & 32 else 0.0
+	_mostrar_frio()
 
 
 func _physics_process(delta: float) -> void:
@@ -127,17 +134,18 @@ func _physics_process(delta: float) -> void:
 	if not Red.manda():
 		if not _copia.vacia():
 			global_transform = _copia.leer()
-		_llama.emitting = _fuego > 0.0
+		_llama.emitting = fuego > 0.0
 		_animar(delta)
 		_gotear(delta)
 		return
-	if _fuego > 0.0:
-		_fuego -= delta
+	_templar(delta)
+	if fuego > 0.0:
+		fuego -= delta
 		vida -= 7.0 * delta
 		if vida <= 0.0:
 			_morir(Vector3.UP * 2.0, 10.0)
 			return
-	_llama.emitting = _fuego > 0.0
+	_llama.emitting = fuego > 0.0
 	# Cuando lo dejan tranquilo, vuelve caminando a su lugar.
 	_calma = 0.0 if sostenido or caido > 0.0 else _calma + delta
 	var vuelta := casa - global_position
@@ -171,5 +179,5 @@ func _estrellarse(rapidez: float, perdida: float) -> void:
 	if not carga.is_empty():
 		var c := carga
 		carga = {}
-		Juego.actual.hechizos.impacto(global_position + Vector3.UP * 0.4, c.cadena, c.potencia, c.quien)
+		Juego.actual.hechizos.estallar(global_position + Vector3.UP * 0.4, c)
 	recibir(perdida * 1.8, -empuje * 0.2)

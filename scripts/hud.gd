@@ -9,7 +9,7 @@ const AMARILLO := Color(1, 0.85, 0.35)
 var ayuda := true
 var _textos: Array[Dictionary] = []
 var _numeros: Array[Dictionary] = []
-var _golpe_tecla: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var _golpe_tecla: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _cierre := 0.0  # destello de la última cadena que se cerró
 var _fogonazo := Color(0, 0, 0, 0)
 var _fuente: Font
@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 			d.t += delta
 	_textos = _textos.filter(func(d: Dictionary) -> bool: return d.t < 1.3)
 	_numeros = _numeros.filter(func(d: Dictionary) -> bool: return d.t < 0.9)
-	for i in 5:
+	for i in Poderes.CANTIDAD:
 		_golpe_tecla[i] = maxf(0.0, _golpe_tecla[i] - delta * 5.0)
 	_cierre = maxf(0.0, _cierre - delta * 3.0)
 	_fogonazo.a = maxf(0.0, _fogonazo.a - delta * 1.6)
@@ -81,80 +81,109 @@ func _draw() -> void:
 		var y: float = centro.y - 130 - d.t * 25 - (_textos.size() - 1 - i) * 30
 		_centrado(Vector2(centro.x, y), d.texto, int(d.tam * salto), Color(d.color, clampf((1.3 - d.t) * 3.0, 0, 1)))
 	if ayuda:
-		var lineas := ["Clic derecho: caminar", "Q W E R F: tocar un poder. Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar",
+		var lineas := ["Clic derecho: caminar", "Q W E: los tres elementos de tu varita (Tab para cambiarlos)",
+			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar",
 			"Apretá cuando la línea entra en la franja de runas; si trae cola, mantené y soltá al final",
-			"Clic izquierdo: lanzar al cursor (a ritmo pega más)", "Cada poder es una cadena: cerrala antes de lanzar, o sale a medias",
-			"El primero dice cómo sale el hechizo; los otros se le suman",
+			"Clic izquierdo: lanzar al cursor (a ritmo pega más)",
+			"El primero da la forma. Los que siguen la modifican: cuantos más, más",
+			"Volver al primero empieza otro golpe: todos salen en el mismo hechizo",
 			"Telequinesis: dejá apretado el clic, revoleá y soltá", "L: hasta 3 cadenas o sin límite   ·   T: con o sin círculo   ·   H: esconder esto"]
 		for i in lineas.size():
 			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
 
 
 func _poderes(c: Conjuro) -> void:
-	var ancho := 148.0
-	var x0 := size.x / 2.0 - ancho * 2.5
+	var ancho := 218.0
+	var x0 := size.x / 2.0 - ancho * 1.5
 	var y := size.y - 92.0
-	for p in Poderes.CANTIDAD:
+	for i in 3:
+		var p: int = Mago.varita[i]
 		var g := _golpe_tecla[p]
 		var color: Color = Poderes.COLORES[p]
-		var caja := Rect2(x0 + p * ancho + 4, y - g * 12, ancho - 8, 78).grow(g * 5)
+		var caja := Rect2(x0 + i * ancho + 4, y - g * 12, ancho - 8, 78).grow(g * 5)
 		draw_rect(caja, Color(0.07, 0.07, 0.12, 0.85).lerp(color, g * 0.8))
 		draw_rect(caja, Color(color, 0.8), false, 2.0)
-		_texto(caja.position + Vector2(10, 30), Poderes.LETRAS[p], 26, color.lerp(Color.WHITE, g))
-		_texto(caja.position + Vector2(38, 25), Poderes.NOMBRES[p], 15, Color.WHITE)
-		# Con la cadena abierta, lo que muestra es lo que suma.
-		_figura(caja.position + Vector2(ancho - 22, 22), p, c.indice if c.figura == p else -1)
-		var detalle: String = Poderes.SOLO[p] if c.cadena.is_empty() else Poderes.SUMADO[p]
-		_texto(caja.position + Vector2(10, 58), detalle, 12, Color(1, 1, 1, 0.75))
-
-	_cadenas(c, Vector2(size.x / 2.0, y - 44))
+		_texto(caja.position + Vector2(12, 33), Poderes.LETRAS[i], 28, color.lerp(Color.WHITE, g))
+		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE)
+		figura(self, caja.position + Vector2(ancho - 24, 6), p, c.indice if c.figura == p else -1)
+		_texto(caja.position + Vector2(12, 62), _que_haria(c.cadena, p), 14, Color(1, 1, 1, 0.8))
+	_cadenas(c, Vector2(size.x / 2.0, y - 62))
 	if c.racha > 0:
-		_texto(Vector2(x0 + ancho * 5 + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
+		_texto(Vector2(x0 + ancho * 3 + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
 
 
-## Las cadenas que vas armando. Los eslabones de un mismo poder van unidos por una barra; cuando
-## están todos, la cadena se cierra: un marco la abraza y se engancha con la siguiente.
+## Lo que pasaría si tocás ese elemento ahora.
+func _que_haria(cadena: Array, p: int) -> String:
+	if cadena.is_empty():
+		return Poderes.SOLO[p]
+	if p != cadena[0]:
+		return "+ " + Poderes.SUMADO[p]
+	return "más grande" if cadena[-1] == p else "otro golpe"
+
+
+func _letra(p: int) -> String:
+	var i := Mago.varita.find(p)
+	return Poderes.LETRAS[i] if i != -1 else Poderes.NOMBRES[p][0]
+
+
+## La cadena que vas armando, golpe por golpe. Cada golpe va en su caja, con lo que va a hacer
+## escrito arriba. Los eslabones de un elemento van unidos por una barra, y se cierran con un marco.
 func _cadenas(c: Conjuro, medio: Vector2) -> void:
-	var grupos := []  # [poder, eslabones hechos, calidad]
-	for i in c.cadena.size():
-		grupos.append([c.cadena[i], Conjuro.FIGURAS[c.cadena[i]].size() + 1, c.calidades[i]])
+	var lista: Array = c.cadena.duplicate()
 	if c.figura != -1:
-		grupos.append([c.figura, c.indice + 1, Conjuro.BIEN])
-	if grupos.is_empty():
+		lista.append(c.figura)
+	if lista.is_empty():
 		return
-	const PASO := 34.0
-	const ENTRE := 30.0
-	var largo := -ENTRE
-	for g: Array in grupos:
-		largo += Conjuro.FIGURAS[g[0]].size() * PASO + 34.0 + ENTRE
+	var golpes := Poderes.golpes(lista)
+	const PASO := 26.0
+	const ENTRE := 14.0
+	const APARTE := 34.0
+	var anchos := []
+	var largo := -APARTE
+	for g: Array in golpes:
+		var w := -ENTRE
+		for p: int in g:
+			w += Conjuro.FIGURAS[p].size() * PASO + 30.0 + ENTRE
+		w = maxf(w, _fuente.get_string_size(Poderes.leer(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+		anchos.append(w)
+		largo += w + APARTE
 	# Si no entra, se corre: lo último siempre se ve.
-	var x := medio.x - minf(largo, size.x - 120.0) / 2.0 - maxf(0.0, largo - (size.x - 120.0)) + 17.0
-	for k in grupos.size():
-		var g: Array = grupos[k]
-		var color: Color = Poderes.COLORES[g[0]]
-		var total: int = Conjuro.FIGURAS[g[0]].size() + 1
-		var lista: bool = g[1] >= total
-		var fin := x + (total - 1) * PASO
-		var y := medio.y
-		if k > 0:  # el enganche con la anterior
-			draw_line(Vector2(x - ENTRE - 14, y), Vector2(x - 20, y), Color(0.85, 0.85, 0.9, 0.9 if lista else 0.35), 5.0)
-		if lista:
-			var brilla := _cierre if k == grupos.size() - 1 and c.figura == -1 else 0.0
-			_marco(x, fin, y, 20.0 + brilla * 6.0, Color(color.lerp(Color.WHITE, 0.15 + brilla * 0.85), 1.0), 3.0)
-			if g[2] == Conjuro.PERFECTO:
-				_marco(x, fin, y, 25.0, Color(1, 1, 1, 0.8), 1.5)
-		for i in total - 1:
-			var hecha: bool = i + 1 < g[1]
-			draw_line(Vector2(x + i * PASO, y), Vector2(x + (i + 1) * PASO, y), color if hecha else Color(color, 0.3), 9.0 if hecha else 3.0)
-		for i in total:
-			var p := Vector2(x + i * PASO, y)
-			if i < g[1]:
-				draw_circle(p, 13.0, color)
-			else:  # eslabón que falta
-				draw_circle(p, 13.0, Color(0.07, 0.07, 0.12, 0.9))
-				draw_arc(p, 12.0, 0, TAU, 28, Color(color, 0.7), 2.0, true)
-			_centrado(p + Vector2(0, 6), Poderes.LETRAS[g[0]], 15, Color(1, 1, 1, 1.0 if i < g[1] else 0.45))
-		x = fin + 34.0 + ENTRE
+	var x := medio.x - minf(largo, size.x - 120.0) / 2.0 - maxf(0.0, largo - (size.x - 120.0))
+	var y := medio.y
+	var k := 0
+	for gi in golpes.size():
+		var g: Array = golpes[gi]
+		var fondo := Rect2(x - 12, y - 46, anchos[gi] + 24, 72)
+		var tono: Color = Poderes.COLORES[g[0]]
+		draw_rect(fondo, Color(0.05, 0.05, 0.09, 0.78))
+		draw_rect(fondo, Color(tono, 0.85 if gi == golpes.size() - 1 else 0.45), false, 2.0)
+		_texto(Vector2(x, y - 28), Poderes.leer(g), 14, Color(1, 1, 1, 0.95))
+		if gi > 0:
+			_texto(Vector2(x - 12 - APARTE / 2.0 - 1, y + 5), "›", 22, Color(1, 1, 1, 0.8))
+		var cx := x + 15.0
+		for p: int in g:
+			var color: Color = Poderes.COLORES[p]
+			var total: int = Conjuro.FIGURAS[p].size() + 1
+			var cerrada := k < c.cadena.size()
+			var hechas: int = total if cerrada else c.indice + 1
+			var fin := cx + (total - 1) * PASO
+			if cerrada:
+				var brilla := _cierre if k == c.cadena.size() - 1 and c.figura == -1 else 0.0
+				_marco(cx, fin, y, 14.5 + brilla * 5.0, Color(color.lerp(Color.WHITE, 0.15 + brilla * 0.85), 1.0), 2.5)
+				if c.calidades[k] == Conjuro.PERFECTO:
+					_marco(cx, fin, y, 18.0, Color(1, 1, 1, 0.8), 1.5)
+			for i in total - 1:
+				var hecha: bool = i + 1 < hechas
+				draw_line(Vector2(cx + i * PASO, y), Vector2(cx + (i + 1) * PASO, y), color if hecha else Color(color, 0.3), 8.0 if hecha else 3.0)
+			for i in total:
+				var donde := Vector2(cx + i * PASO, y)
+				draw_circle(donde, 10.0, color if i < hechas else Color(0.07, 0.07, 0.12, 0.9))
+				if i >= hechas:  # eslabón que falta
+					draw_arc(donde, 9.0, 0, TAU, 24, Color(color, 0.7), 2.0, true)
+				_centrado(donde + Vector2(0, 5), _letra(p), 13, Color(1, 1, 1, 1.0 if i < hechas else 0.45))
+			cx = fin + 30.0 + ENTRE
+			k += 1
+		x += anchos[gi] + APARTE
 
 
 ## Contorno de píldora alrededor de los eslabones.
@@ -166,8 +195,8 @@ func _marco(x0: float, x1: float, y: float, r: float, color: Color, grueso: floa
 		draw_line(Vector2(x0, y + r), Vector2(x1, y + r), color, grueso, true)
 
 
-## La figura escrita, de derecha a izquierda desde `fin`: punto = tocar, barra = mantener.
-func _figura(fin: Vector2, poder: int, va: int) -> void:
+## La figura escrita en `lienzo`, de derecha a izquierda desde `fin`: punto = tocar, barra = mantener.
+func figura(lienzo: CanvasItem, fin: Vector2, poder: int, va: int) -> void:
 	var notas: Array = [[0.0, Conjuro.TOCAR]] + Conjuro.FIGURAS[poder]
 	var largo: float = notas[-1][0] * 26.0
 	var x0 := fin.x - largo
@@ -176,9 +205,9 @@ func _figura(fin: Vector2, poder: int, va: int) -> void:
 		var x: float = x0 + notas[i][0] * 26.0
 		var color := Color.WHITE if i <= va else Color(1, 1, 1, 0.6)
 		if notas[i][1] == Conjuro.SOLTAR:
-			draw_line(Vector2(x0 + notas[i - 1][0] * 26.0, y), Vector2(x, y), color, 6.0)
+			lienzo.draw_line(Vector2(x0 + notas[i - 1][0] * 26.0, y), Vector2(x, y), color, 6.0)
 		else:
-			draw_circle(Vector2(x, y), 4.5, color)
+			lienzo.draw_circle(Vector2(x, y), 4.5, color)
 
 
 func _texto(donde: Vector2, texto: String, tam: int, color: Color) -> void:

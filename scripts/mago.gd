@@ -9,6 +9,8 @@ const CALMA := 4.0  # segundos sin que le peguen para empezar a curarse
 const CURA := 15.0  # por segundo
 const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 
+static var varita: Array[int] = [Poderes.FUEGO, Poderes.ECO, Poderes.PORTAL]  # la mía; queda entre partidas
+
 var es_mio := true
 var quien := 1  # qué jugador es
 var nombre := ""
@@ -17,7 +19,6 @@ var agarra := false  # tiene apretado el clic
 var sosteniendo := PackedInt32Array()  # lo que lleva con la mente
 var vida := VIDA_MAX
 var _calma := 0.0
-var _fuego := 0.0
 var _llama: CPUParticles3D
 var _a_salvo := 0.0  # recién vuelto: no le pegan
 var _de := 0  # el último que le pegó
@@ -84,16 +85,22 @@ func empujar(impulso: Vector3) -> void:
 # --- Que le peguen -----------------------------------------------------------
 
 ## Llega en todas las máquinas; lo aplica la del golpeado.
-func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
+func recibir(dano: float, impulso: Vector3, de: int, quema: float, helada: float) -> void:
 	if muerto or _a_salvo > 0.0:
 		return
+	tirador = de
 	if dano >= 3.0:
 		Juego.actual.hud.numero(global_position + Vector3.UP * (2.0 + altura), roundi(dano))
 		Juego.actual.efectos.sangrar(global_position + Vector3.UP * (1.0 + altura), impulso, 2 + int(dano / 15.0))
 	if not es_mio:
 		return
 	_de = de
-	_fuego = maxf(_fuego, quema)
+	fuego = maxf(fuego, quema)
+	if congelado > 0.0 and dano >= 6.0:  # congelado se rompe
+		congelado = 0.01
+		dano *= 1.6
+	var antes := congelado
+	enfriar(helada)
 	if impulso.length() > 4.0:
 		_revoleado = 2.0
 	empujar(impulso)
@@ -103,7 +110,7 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
 		sacudir(0.15 + dano * 0.008)
 		sonar("golpe", 0.8, -4.0)
 	# Un golpe que voltea, o uno fuerte, corta lo que estabas cargando.
-	if conjuro.activo() and (caido > 0.0 or dano >= 18.0):
+	if conjuro.activo() and (caido > 0.0 or dano >= 18.0 or (congelado > 0.0 and antes <= 0.0)):
 		conjuro.cortar()
 		_al_cortar()
 	_perder_vida(dano, impulso)
@@ -147,9 +154,12 @@ func _morir(impulso: Vector3, dispersion: float) -> void:
 func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
 	_vaciar_orbes()
 	desarmar(impulso, dispersion)
-	_fuego = 0.0
+	fuego = 0.0
 	_lo_lleva = 0
 	_llama.emitting = false
+	frio = 0.0
+	congelado = 0.0
+	_mostrar_frio()
 	sosteniendo = PackedInt32Array()
 	sacudir(0.5)
 	Juego.actual.sonidos.tocar("golpe", 0.5, -2.0)
@@ -168,7 +178,7 @@ func volver(lugar: Vector3) -> void:
 func rearmar() -> void:
 	super()
 	vida = VIDA_MAX
-	_fuego = 0.0
+	fuego = 0.0
 	_carga = {}
 	_revoleado = 0.0
 	_a_salvo = 1.5
@@ -180,21 +190,22 @@ func llevado_por(otro: int) -> void:
 	sostenido = otro != 0
 
 
-func soltado(v: Vector3, de: int, cadena: Array, potencia: float) -> void:
+func soltado(v: Vector3, de: int, carga: Dictionary) -> void:
 	llevado_por(0)
 	if not es_mio or muerto:
 		return
 	empuje = v
 	_de = de
 	_revoleado = 3.0
-	_carga = {} if cadena.is_empty() else {"cadena": cadena, "potencia": potencia}
+	_carga = carga
 
 
 func _sufrir(delta: float) -> void:
 	_revoleado -= delta
 	_calma += delta
-	if _fuego > 0.0:
-		_fuego -= delta
+	_templar(delta)
+	if fuego > 0.0:
+		fuego -= delta
 		_calma = 0.0
 		_perder_vida(4.0 * delta, Vector3.UP * 2.0)
 	elif _calma > CALMA and vida < VIDA_MAX:
@@ -222,8 +233,8 @@ func _estrellarse(perdida: float) -> void:
 	if not _carga.is_empty():
 		var c := _carga
 		_carga = {}
-		Red.contar("estalla", [conjuro.foto(), global_position + Vector3.UP * 0.4, PackedInt32Array(c.cadena), c.potencia, _de])
-		Juego.actual.hechizos.impacto(global_position + Vector3.UP * 0.4, c.cadena, c.potencia, _de)
+		Red.contar("estalla", [conjuro.foto(), global_position + Vector3.UP * 0.4, c])
+		Juego.actual.hechizos.estallar(global_position + Vector3.UP * 0.4, c)
 	_calma = 0.0
 	Juego.actual.hud.numero(global_position + Vector3.UP * 2.0, roundi(perdida))
 	_perder_vida(perdida, -empuje * 0.2)
@@ -232,8 +243,8 @@ func _estrellarse(perdida: float) -> void:
 # --- Para las otras máquinas -------------------------------------------------
 
 func estado() -> Array:
-	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 16 * int(_fuego > 0.0)
-	return [global_position, rotation.y, andar, mira, como, conjuro.foto(), vida]
+	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 32 * int(congelado > 0.0)
+	return [global_position, rotation.y, andar, mira, como, conjuro.foto(), vida, fuego, frio]
 
 
 func recibir_estado(d: Array) -> void:
@@ -244,8 +255,10 @@ func recibir_estado(d: Array) -> void:
 	volando = d[4] & 2 != 0
 	agarra = d[4] & 4 != 0
 	sostenido = d[4] & 8 != 0
-	_fuego = 1.0 if d[4] & 16 else 0.0
+	congelado = 1.0 if d[4] & 32 else 0.0
 	vida = d[6]
+	fuego = d[7]
+	frio = d[8]
 	conjuro.copiar(d[5])
 
 
@@ -270,7 +283,7 @@ func suceso(que: String, d: Array) -> void:
 		"vuelve":
 			volver(d[1])
 		"estalla":  # sólo hace algo en la máquina que manda
-			Juego.actual.hechizos.impacto(d[1], Array(d[2]), d[3], d[4])
+			Juego.actual.hechizos.estallar(d[1], d[2])
 		"lanza":
 			agarra = true
 			mira = d[5]
@@ -279,6 +292,7 @@ func suceso(que: String, d: Array) -> void:
 
 
 func _seguir_copia(delta: float) -> void:
+	_mostrar_frio()
 	mira = mira.lerp(_mira_meta, minf(1.0, 25.0 * delta))
 	if not _copia.vacia():
 		var antes := global_position
@@ -295,7 +309,7 @@ func mano() -> Vector3:
 
 
 func apretar_poder(poder: int) -> void:
-	if not muerto and bloqueo <= 0.0:
+	if not muerto and bloqueo <= 0.0 and congelado <= 0.0:
 		conjuro.presionar(poder)
 
 
@@ -305,7 +319,7 @@ func soltar_poder(poder: int) -> void:
 
 
 func apretar_lanzar() -> void:
-	if not muerto and bloqueo <= 0.0:
+	if not muerto and bloqueo <= 0.0 and congelado <= 0.0:
 		conjuro.lanzar()
 
 
@@ -356,7 +370,7 @@ func _physics_process(delta: float) -> void:
 				_moverse(delta)
 		else:
 			_seguir_copia(delta)
-		_llama.emitting = _fuego > 0.0 and not muerto
+		_llama.emitting = fuego > 0.0 and not muerto
 	flamear(delta)
 	ascenso.actualizar(self, _color, delta)
 
@@ -406,7 +420,7 @@ func _al_tocar(poder: int, calidad: int, indice: int) -> void:
 	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
 	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2][indice]
 	sonar("nota", tono, -5.0 + n * 0.5)
-	sonar(["fuego", "viento", "tele", "rayo", "golpe"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
+	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
 	if perfecto:
 		sonar("perfecto", tono, -7.0)
 	circulo.golpear(color, perfecto)
@@ -478,14 +492,14 @@ func _al_pifiar(cadena: Array, motivo: String) -> void:
 	var atras := global_basis.z
 	if n >= 4:
 		desarmar(Vector3.UP * 3.0, 5.0 + mini(n, 7))
-		j.hechizos.impacto(aqui, cadena, n * 1.5, quien, true)
+		j.hechizos.pifia(aqui, cadena, n * 1.5, quien)
 		await get_tree().create_timer(2.4).timeout
 		rearmar()
 		destino = global_position
 		bloqueo = 0.0
 		j.efectos.brote(Poderes.TELEQUINESIS, aqui, 24, 5.0, 0.6, 0.6)
 		return
-	j.hechizos.impacto(mano(), cadena, n * 0.7, quien, true)
+	j.hechizos.pifia(mano(), cadena, n * 0.7, quien)
 	empujar(atras * (5.0 + n * 2.5) + Vector3.UP * 2.0 * n)
 	caido = 0.5 * n
 	arrancar("brazo_d", atras * 3.0 + Vector3(randf_range(-4, 4), 8, randf_range(-3, 3)))

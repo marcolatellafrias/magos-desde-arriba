@@ -254,6 +254,21 @@ static func materia(poder: int, cantidad: int, vida: float, tam: float) -> CPUPa
 			p = _emisor("rayito", true, 4, cantidad, minf(vida, 0.22), tam * 1.3, 1.1, [Color(1, 1, 1, 1), Color(c, 1), Color(0.3, 0.45, 1, 0)])
 			p.anim_offset_max = 1.0
 			p.gravity = Vector3.ZERO
+		Poderes.ECO:
+			p = _emisor("remolino", true, 1, cantidad, vida, tam * 0.9, 1.8, [Color(c, 0), Color(c, 0.6), Color(c, 0)])
+			p.gravity = Vector3.ZERO
+			p.angular_velocity_min = -200.0
+			p.angular_velocity_max = 200.0
+		Poderes.PORTAL:
+			p = _emisor("brillo", true, 1, cantidad, vida, tam * 0.7, 0.2, [Color(0.8, 1, 0.9, 0.9), Color(c, 0.9), Color(0.0, 0.3, 0.3, 0)])
+			p.gravity = Vector3.ZERO
+			p.tangential_accel_min = 14.0
+			p.tangential_accel_max = 24.0
+		Poderes.HIELO:
+			p = _emisor("gota", false, 1, cantidad, vida * 1.2, tam * 0.28, 0.4, [Color(1, 1, 1, 0.95), Color(c, 0.9), Color(0.55, 0.8, 1, 0)])
+			p.gravity = Vector3.DOWN * 5.0
+			p.angular_velocity_min = -300.0
+			p.angular_velocity_max = 300.0
 		_:
 			p = _emisor("bocanada", false, 4, cantidad, vida * 1.3, tam * 1.1, 1.9, [Color(0.62, 0.52, 0.4, 0.75), Color(0.5, 0.42, 0.33, 0.5), Color(0.4, 0.35, 0.3, 0)])
 			p.anim_speed_min = 1.0
@@ -450,6 +465,76 @@ func rayo(desde: Vector3, hasta: Vector3, color: Color, grosor: float, segundos 
 		tw.tween_callback(n.show)
 		tw.tween_interval(segundos * 0.35)
 		tw.tween_callback(n.queue_free)
+
+
+## La línea que deja algo que va demasiado rápido para verlo.
+func trazo(desde: Vector3, hasta: Vector3, color: Color, grosor: float) -> void:
+	var lado := (hasta - desde).cross(Juego.actual.camara.global_position - desde).normalized() * grosor
+	var t := SurfaceTool.new()
+	t.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v: Array in [[desde - lado, 0], [hasta - lado, 0], [hasta + lado, 1], [desde - lado, 0], [hasta + lado, 1], [desde + lado, 1]]:
+		t.set_color(Color.WHITE)
+		t.set_uv(Vector2(v[1], 0.5))
+		t.add_vertex(v[0])
+	var m := sprite("filo", true, 1, false).duplicate() as StandardMaterial3D
+	m.albedo_color = color
+	var n := _malla(t.commit(), m, Vector3.ZERO)
+	var tw := n.create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	tw.tween_callback(n.queue_free)
+
+
+## Una puerta: un aro con un remolino oscuro adentro.
+static func puerta(radio: float) -> Node3D:
+	var raiz := Node3D.new()
+	var c: Color = Poderes.COLORES[Poderes.PORTAL]
+	var aro := MeshInstance3D.new()
+	var toro := TorusMesh.new()
+	toro.inner_radius = radio * 0.86
+	toro.outer_radius = radio * 1.06
+	toro.rings = 14
+	toro.ring_segments = 5
+	aro.mesh = toro
+	var mat := mate(c)
+	mat.emission_enabled = true
+	mat.emission = c
+	mat.emission_energy_multiplier = 0.45
+	aro.material_override = mat
+	# Inclinada hacia la cámara: de arriba se ve la boca.
+	aro.rotation.x = 0.95
+	raiz.add_child(aro)
+	for capa: Array in [["brillo", Color(0.0, 0.12, 0.1, 0.95), false, 2.3, 0.0], ["remolino", Color(c, 0.9), true, 2.1, -3.0], ["remolino", Color(0.7, 1, 0.9, 0.7), true, 1.3, -5.0]]:
+		var q := MeshInstance3D.new()
+		var plano := PlaneMesh.new()
+		plano.size = Vector2.ONE * radio * capa[3]
+		q.mesh = plano
+		var m := sprite(capa[0], capa[2], 1, false).duplicate() as StandardMaterial3D
+		m.albedo_color = capa[1]
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		aro.add_child(q)
+		if capa[4] != 0.0:
+			q.tree_entered.connect(func() -> void: q.create_tween().set_loops().tween_property(q, "rotation:y", TAU * signf(capa[4]), TAU / absf(capa[4])).from(0.0), CONNECT_ONE_SHOT)
+	var luz := OmniLight3D.new()
+	luz.light_color = c
+	luz.light_energy = 2.0
+	luz.omni_range = 4.5
+	raiz.add_child(luz)
+	return raiz
+
+
+## Se abre, larga lo que tenga que largar y se cierra.
+func abrir_puerta(donde: Vector3, segundos: float) -> void:
+	var p := puerta(0.95)
+	add_child(p)
+	p.global_position = donde
+	p.scale = Vector3.ONE * 0.05
+	brote(Poderes.PORTAL, donde, 18, 5.0, 0.6, 0.5)
+	var t := p.create_tween()
+	t.tween_property(p, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(segundos)
+	t.tween_property(p, "scale", Vector3.ONE * 0.05, 0.15)
+	t.tween_callback(p.queue_free)
 
 
 func rafaga(desde: Vector3, dir: Vector3, alcance: float, potencia: float) -> void:

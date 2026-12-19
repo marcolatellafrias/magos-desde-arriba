@@ -6,12 +6,14 @@ const LADO := 34.0
 const CAMARA := Vector3(0, 17.0, 10.4)
 
 static var actual: Juego
+static var _ya_eligio := false
 
 var mago: Mago  # el mío
 var magos := {}  # jugador -> Mago, el mío incluido
 var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
+var panel_varita: PanelVarita
 var bajas := {}  # jugador -> a cuántos mató
 var _ambiental: Environment
 var _sol: DirectionalLight3D
@@ -67,7 +69,12 @@ func _ready() -> void:
 	panel = PanelRed.new()
 	capa.add_child(panel)
 	panel.visible = Red.jugadores.size() < 2
-	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4)]:
+	panel_varita = PanelVarita.new()
+	capa.add_child(panel_varita)
+	# La primera vez que se abre el juego, se elige la varita.
+	panel_varita.visible = not _ya_eligio and get_tree().get_script() == null
+	_ya_eligio = true
+	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4), Vector3(-2.2, 0.1, -7.5), Vector3(2.2, 0.1, -7.5)]:
 		var d := Dummy.new()
 		d.casa = donde
 		d.position = donde
@@ -214,12 +221,13 @@ func pasar(que: String, d: Array) -> void:
 			var cadena := Array(d[1])
 			var potencia: float = d[2]
 			efectos.explosion(d[0], cadena, potencia, d[3], d[4] == Red.yo())
+			for m: Muro in Puesto.todos("muro"):
+				m.golpear(d[0], d[3], potencia)
 			sonidos.tocar("explosion", clampf(1.5 - potencia * 0.1, 0.5, 1.5), clampf(-16.0 + potencia * 2.2, -16.0, 2.0))
 			if Poderes.RAYO in cadena:
 				sonidos.tocar("rayo", randf_range(0.8, 1.1), -5.0)
-		"chupa":
-			_sacar_orbe(d[2])
-			efectos.aviso(d[0], d[1], 0.4, Poderes.COLORES[Poderes.TELEQUINESIS])
+		"portal":
+			hechizos.salir_del_portal(d[0], d[1], d[2], d[3], d[4], d[5])
 		"rayo":
 			efectos.rayo(d[0], d[1], Poderes.COLORES[Poderes.RAYO], 0.06)
 		"rocas":  # cada una: id, lado, masa, vida, forma, lugar, velocidad
@@ -240,9 +248,9 @@ func pasar(que: String, d: Array) -> void:
 			dummies[d[0]].volver()
 		"dummy_pierde":
 			dummies[d[0]].perder(d[1], d[2], d[3])
-		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende
+		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende, cuánto lo enfría
 			if magos.has(d[0]):
-				magos[d[0]].recibir(d[1], d[2], d[3], d[4])
+				magos[d[0]].recibir(d[1], d[2], d[3], d[4], d[5])
 		"nada", "agarra", "suelta":
 			var m: Mago = magos.get(d[0])
 			if m == null:
@@ -263,7 +271,7 @@ func pasar(que: String, d: Array) -> void:
 				m.sosteniendo = PackedInt32Array()
 				for otro: int in d[1]:
 					if magos.has(otro):
-						magos[otro].soltado(d[2], m.quien, Array(d[3]), d[4])
+						magos[otro].soltado(d[2], m.quien, d[3])
 				m.sacudir(0.2)
 				m.sonar("lanzar", 0.8, -4.0)
 
@@ -288,13 +296,15 @@ func agarre_apretado() -> bool:
 
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventKey and not evento.echo:
-		var poder := Poderes.TECLAS.find(evento.physical_keycode)
-		if poder != -1 and not evento.pressed:
-			mago.soltar_poder(poder)
+		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
+		if lugar != -1 and not evento.pressed:
+			mago.soltar_poder(Mago.varita[lugar])
 		elif not evento.pressed:
 			return
-		elif poder != -1:
-			mago.apretar_poder(poder)
+		elif lugar != -1:
+			mago.apretar_poder(Mago.varita[lugar])
+		elif evento.physical_keycode == KEY_TAB:
+			panel_varita.visible = not panel_varita.visible
 		elif evento.physical_keycode == KEY_F1:
 			panel.visible = not panel.visible
 		elif evento.physical_keycode == KEY_H:

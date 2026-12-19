@@ -43,6 +43,19 @@ func _ready() -> void:
 		return (_sierra(f) + _sierra(f * 1.007) + 0.7 * _sierra(f * 1.498)) * minf(1.0, t * 1.6) * 0.2)
 	_tono("puf", 0.9, func(t: float) -> float: return (sin(TAU * (150.0 * t - 60.0 * t * t)) * 0.5 + _ruido() * 0.25) * exp(-t * 4.5))
 	_tono("tele", 0.8, func(t: float) -> float: return sin(TAU * 82.0 * t + 5.0 * sin(TAU * 7.0 * t) + 2.0 * _s(123, t)) * minf(1.0, t * 12.0) * exp(-t * 4.5) * 0.6)
+	# El eco se repite y se va; el portal cae en un pozo; el hielo es vidrio que cruje.
+	_tono("eco", 1.2, func(t: float) -> float:
+		var res := 0.0
+		for i in 4:
+			var u := t - i * 0.16
+			if u > 0.0:
+				res += (_s(220, u) + 0.5 * _s(331, u)) * exp(-u * 14.0) * pow(0.55, i)
+		return res * 0.45)
+	_tono("portal", 1.1, func(t: float) -> float:
+		return (sin(TAU * (190.0 * t - 75.0 * t * t) + 3.0 * _s(5.5, t)) + 0.6 * sin(TAU * (96.0 * t - 34.0 * t * t))) * minf(1.0, t * 14.0) * exp(-t * 3.2) * 0.4)
+	_tono("hielo", 0.7, func(t: float) -> float:
+		var cruje := _ruido() * exp(-t * 26.0) * 0.6 + _ruido() * exp(-absf(t - 0.09) * 70.0) * 0.35
+		return cruje + (_s(1130, t) + 0.7 * _s(1687, t) + 0.5 * _s(2411, t)) * exp(-t * 13.0) * 0.16 + _s(70, t) * exp(-t * 14.0) * 0.4)
 	_filtrado("chof", 0.22, 0.4, 16.0, 45.0)
 	_filtrado("golpe", 0.35, 0.08, 12.0, 46.0)
 	_filtrado("explosion", 2.2, 0.11, 2.3, 36.0)

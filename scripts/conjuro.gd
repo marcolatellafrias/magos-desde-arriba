@@ -21,7 +21,10 @@ const FIGURAS: Array[Array] = [
 	[[1.0, SOLTAR]],  # viento: mantener un pulso
 	[[0.5, TOCAR], [1.5, SOLTAR]],  # telequinesis: toque y mantener
 	[[0.5, TOCAR], [1.0, TOCAR]],  # rayo: tres rápidos
-	[[1.0, TOCAR]]]  # piedra: dos pesados
+	[[1.0, TOCAR]],  # piedra: dos pesados
+	[[0.5, TOCAR]],  # eco: ta-ta, pegados
+	[[2.0, TOCAR]],  # portal: dos bien separados, entrada y salida
+	[[2.0, SOLTAR]]]  # hielo: mantener dos pulsos
 
 const PULSOS_DE_ESPERA := 3  # pulsos que aguanta la cadena sin que hagas nada
 const PERIODO := 0.85

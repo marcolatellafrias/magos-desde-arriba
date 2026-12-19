@@ -14,10 +14,8 @@ func foto(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://f_%s.png" % n)
 func tecla(p: int, apretada := true) -> void:
-	var e := InputEventKey.new()
-	e.physical_keycode = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_F][p]
-	e.pressed = apretada
-	j._unhandled_input(e)
+	if apretada: j.mago.apretar_poder(p)
+	else: j.mago.soltar_poder(p)
 	await process_frame
 ## Toca la figura entera de un poder.
 func figura(p: int) -> void:

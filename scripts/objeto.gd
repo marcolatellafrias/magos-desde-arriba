@@ -98,4 +98,4 @@ func _al_chocar(otro: Node) -> void:
 	if not carga.is_empty():
 		var c := carga
 		carga = {}
-		Juego.actual.hechizos.impacto(global_position, c.cadena, c.potencia, c.quien)
+		Juego.actual.hechizos.estallar(global_position, c)

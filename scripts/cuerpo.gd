@@ -10,6 +10,13 @@ var partes := {}  # nombre -> Node3D (el hombro, la cadera, el cuello…)
 var empuje := Vector3.ZERO  # velocidad que le dan los golpes
 var andar := Vector3.ZERO  # velocidad que elige
 var muerto := false
+var tirador := 0  # el último que le pegó
+var fuego := 0.0  # segundos que le quedan ardiendo
+var frio := 0.0  # de 0 a 1: cada vez más lento; al llegar a 1 se congela
+var congelado := 0.0
+var _tibio := 0.0  # recién descongelado: cuesta más volver a congelarlo
+var _bloque: MeshInstance3D
+var _escarcha: CPUParticles3D
 var sostenido := false
 var caido := 0.0
 var roce := 14.0  # cuánto lo frena el piso cuando lo empujan
@@ -147,7 +154,57 @@ func desarmar(impulso: Vector3, dispersion: float) -> void:
 	_colision.set_deferred("disabled", true)
 
 
+func enfriar(cuanto: float) -> void:
+	if muerto or congelado > 0.0 or cuanto <= 0.0:
+		return
+	frio += cuanto * (0.3 if _tibio > 0.0 else 1.0)
+	if frio >= 1.0:
+		congelado = minf(3.5, 1.3 + 0.6 * (frio - 1.0))
+		frio = 0.0
+
+
+func _templar(delta: float) -> void:
+	_tibio -= delta
+	frio = maxf(0.0, frio - 0.15 * delta)
+	if congelado > 0.0:
+		congelado -= delta
+		if congelado <= 0.0:
+			_tibio = 2.5
+	_mostrar_frio()
+
+
+## El bloque de hielo y la escarcha, en todas las máquinas.
+func _mostrar_frio() -> void:
+	if _escarcha == null and frio > 0.1:
+		_escarcha = Efectos.estela(Poderes.HIELO, 0.45, 14)
+		_escarcha.position.y = 1.0
+		add_child(_escarcha)
+	if _escarcha != null:
+		_escarcha.emitting = frio > 0.1 and not muerto
+	var hay := congelado > 0.0 and not muerto
+	if hay and _bloque == null:
+		_bloque = MeshInstance3D.new()
+		_bloque.mesh = Efectos.piedra(5)
+		var m := Efectos.mate(Color(0.6, 0.85, 1.0, 0.6), "piedra")
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.emission_enabled = true
+		m.emission = Color(0.2, 0.45, 0.7)
+		m.emission_energy_multiplier = 0.6
+		_bloque.material_override = m
+		_bloque.scale = Vector3(1.35, 2.5, 1.35)
+		_bloque.visible = false
+		add_child(_bloque)
+	if _bloque != null and _bloque.visible != hay:
+		_bloque.visible = hay
+		_bloque.position.y = 1.0 + altura
+		Juego.actual.efectos.brote(Poderes.HIELO, global_position + Vector3.UP * (1.0 + altura), 22, 6.0, 0.6, 0.6)
+		Juego.actual.sonidos.tocar("hielo", 0.9 if hay else 1.4, -5.0)
+
+
 func rearmar() -> void:
+	frio = 0.0
+	congelado = 0.0
+	fuego = 0.0
 	for nombre: String in PARTES:
 		reponer(nombre)
 	muerto = false
@@ -180,7 +237,7 @@ func mover(delta: float) -> float:
 		empuje.y -= GRAVEDAD * delta
 	if is_on_floor():
 		caido = maxf(0.0, caido - delta)
-	var camina := andar if caido <= 0.0 and not sostenido else Vector3.ZERO
+	var camina := andar * (1.0 - 0.65 * minf(1.0, frio)) if caido <= 0.0 and not sostenido and congelado <= 0.0 else Vector3.ZERO
 	velocity = empuje + camina
 	var antes := velocity
 	move_and_slide()
@@ -189,7 +246,7 @@ func mover(delta: float) -> float:
 		empuje = velocity - camina
 	if is_on_floor() and not sostenido:
 		# Roce con el piso.
-		var plano := Vector2(empuje.x, empuje.z).move_toward(Vector2.ZERO, roce * delta)
+		var plano := Vector2(empuje.x, empuje.z).move_toward(Vector2.ZERO, roce * (0.2 if congelado > 0.0 else 1.0) * delta)  # congelado, resbala
 		empuje = Vector3(plano.x, maxf(empuje.y, -0.5), plano.y)
 	volando = not is_on_floor() and empuje.length() > 8.0
 	_animar(delta)

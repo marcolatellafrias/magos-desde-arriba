@@ -19,7 +19,8 @@ Para jugar juntos
 
 Controles
   Clic derecho      caminar
-  Q W E R F         fuego, viento, telequinesis, rayo, piedra
+  Q W E             los tres elementos de tu varita
+Tab               cambiar los elementos de la varita
   Clic izquierdo    lanzar hacia el cursor
   F1                esconder el panel de la partida
   H                 esconder la ayuda
@@ -31,5 +32,24 @@ Cómo se conjura
   Apretá cuando la línea entra en la franja de runas alrededor del mago.
   Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
   cuanto más larga, más fuerte, pero si errás te explota en la cara.
+
+  El primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
+  Los demás lo modifican: cuantos más, más se nota.
+  Volver al primero empieza otro golpe dentro del mismo hechizo. Por ejemplo, con fuego (F) y viento (V):
+    F F F V V      una bola grande y rápida
+    F V F V F V    tres bolas chicas y rápidas, una atrás de la otra
+
+Los elementos
+                si va primero                      si lo sumás
+  Fuego         bola que explota                   quema y se contagia
+  Viento        ráfaga que empuja                  más veloz, y se lleva al que toca
+  Telequinesis  agarrar y revolear                 dobla hacia el cursor
+  Rayo          cae donde apuntás                  salta a uno más
+  Piedra        roca que cae                       pesa, atraviesa y voltea, pero es más lenta
+  Eco           un doble que repite lo que lanzás  una copia más
+  Portal        dos puertas                        lo próximo de la cadena sale de donde pegó
+  Hielo         pared que corta el paso            enfría hasta congelar
+
+Etapas
   Con cada cadena el mago se transforma: a la tercera flota, a la cuarta se desata y a la quinta asciende.
   Cuidado: un golpe fuerte te corta lo que estabas cargando.
