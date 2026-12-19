@@ -241,6 +241,13 @@ func _fallar(motivo: String) -> void:
 	pifia.emit(c, motivo)
 
 
+## Se pierde lo que había, sin que explote: lo cortó un golpe.
+func cortar() -> void:
+	_vaciar()
+	racha = 0
+	espera_racha = -1.0
+
+
 func _vaciar() -> void:
 	cadena.clear()
 	calidades.clear()

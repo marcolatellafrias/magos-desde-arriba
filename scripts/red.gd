@@ -11,7 +11,7 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.1"
+const VERSION := "0.2"
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -19,6 +19,7 @@ const LARGO := 5
 const JUEGO := "magos-desde-arriba"  # la app de prueba la comparten muchos juegos
 const CADA := 2  # pasos de física entre estados: 30 por segundo
 
+var fuego_amigo := true  # lo decide el que abre
 var activa := false
 var abierta := false  # la abrí yo
 var estado := "Jugando solo"

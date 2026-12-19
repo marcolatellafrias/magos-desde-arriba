@@ -10,7 +10,8 @@ for x, y in zip(a, b):
     for k in ('host', 'amigo'):
         m, n = x['magos'][k], y['magos'][k]
         if lejos(m['lugar'], n['lugar']) > .6: dif.append(f"mago {k} {m['lugar']} {n['lugar']}")
-        for c in ('muerto', 'cadenas', 'flota', 'lleva', 'brazos'):
+        if abs(m['vida'] - n['vida']) > 3: dif.append(f"mago {k} vida {m['vida']} {n['vida']}")
+        for c in ('muerto', 'bajas', 'cadenas', 'flota', 'lleva', 'brazos'):
             if m[c] != n[c]: dif.append(f"mago {k} {c} {m[c]} {n[c]}")
     for i, (m, n) in enumerate(zip(x['dummies'], y['dummies'])):
         if not m['muerto'] and lejos(m['lugar'], n['lugar']) > .8: dif.append(f"dummy {i} {m['lugar']} {n['lugar']}")
@@ -21,7 +22,7 @@ for x, y in zip(a, b):
     for k in set(c) & set(d):  # lo que está en el aire va un poco atrasado
         if lejos(c[k], d[k]) > 2.5: dif.append(f"cosa {k} {c[k]} {d[k]}")
     vio = [i for i, m in enumerate(x['dummies']) if m['muerto'] or not all(m['partes'])]
-    print(f"t={x['t']:>4}", 'IGUAL' if not dif else dif, f"| cosas {len(c)} dummies rotos {vio} magos {[(k, v['lugar'], v['cadenas'], v['lleva'], v['muerto']) for k, v in x['magos'].items()]}")
+    print(f"t={x['t']:>4}", 'IGUAL' if not dif else dif, f"| cosas {len(c)} dummies rotos {vio} magos {[(k, v['lugar'], v['vida'], v['bajas'], v['cadenas'], v['lleva'], v['muerto']) for k, v in x['magos'].items()]}")
     mal += len(dif)
 print('diferencias:', mal)
 sys.exit(mal > 0)

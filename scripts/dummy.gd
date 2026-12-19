@@ -10,6 +10,7 @@ var carga := {}  # hechizo que lleva encima si lo tiran con telequinesis
 var indice := 0  # cuál es, para las otras máquinas
 var _copia := Copia.new()
 var _desarmando := false
+var tirador := 0
 var _calma := 0.0
 var _fuego := 0.0
 var _llama: CPUParticles3D
@@ -160,6 +161,9 @@ func _physics_process(delta: float) -> void:
 func _estrellarse(rapidez: float, perdida: float) -> void:
 	for i in get_slide_collision_count():
 		var golpe := get_slide_collision(i)
+		var blanco := golpe.get_collider() as Mago
+		if blanco != null and tirador != 0 and blanco.quien != tirador:
+			Juego.actual.hechizos.pegar(blanco, rapidez * 1.6, -golpe.get_normal() * rapidez * 0.6, tirador)
 		var otro := golpe.get_collider() as Dummy
 		if otro != null and otro != self:
 			otro.recibir(rapidez * 1.6, -golpe.get_normal() * rapidez * 0.6)

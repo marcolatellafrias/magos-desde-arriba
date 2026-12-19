@@ -3,6 +3,7 @@ extends RigidBody3D
 ## Cosa suelta con física: rocas, cajas, esquirlas y miembros arrancados. La telequinesis la agarra.
 
 var carga := {}  # hechizo que lleva encima y estalla al primer golpe fuerte
+var tirador := 0  # quién lo mandó a volar: a ése no lo lastima; si fue nadie, a nadie
 var red_id := 0  # el mismo en todas las máquinas; 0 = cada una tiene el suyo
 var copia: Copia = null  # si lo simula otro
 var sangra := 0.0  # segundos que va dejando manchas
@@ -92,6 +93,8 @@ func _al_chocar(otro: Node) -> void:
 	Juego.actual.sonidos.tocar("golpe", randf_range(0.8, 1.2), -14.0)
 	if otro is Dummy:
 		(otro as Dummy).recibir(rapidez * 1.3 * sqrt(mass), _velocidad_antes * minf(0.5, mass * 0.2))
+	elif otro is Mago and tirador != 0 and (otro as Mago).quien != tirador:
+		Juego.actual.hechizos.pegar(otro, rapidez * 1.3 * sqrt(mass), _velocidad_antes * minf(0.5, mass * 0.2), tirador)
 	if not carga.is_empty():
 		var c := carga
 		carga = {}

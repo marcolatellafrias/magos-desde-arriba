@@ -52,10 +52,13 @@ func _physics_process(delta: float) -> void:
 	consulta.transform = Transform3D(Basis(), global_position + paso)
 	var magos: Array[RID] = []
 	for m: Mago in Juego.actual.magos.values():
-		magos.append(m.get_rid())
+		if m.quien == quien or not Red.fuego_amigo:
+			magos.append(m.get_rid())
 	consulta.exclude = magos
 	var toco := not get_world_3d().direct_space_state.intersect_shape(consulta, 1).is_empty()
 	global_position += paso
+	if not _guiada:  # si la tiró desde lo alto, baja a la altura del pecho
+		global_position.y = lerpf(global_position.y, 1.2, minf(1.0, 7.0 * delta))
 	if Red.manda():
 		if toco or _vida <= 0.0:
 			Juego.actual.hechizos.impacto(global_position, cadena, potencia, quien, false, hechizo)

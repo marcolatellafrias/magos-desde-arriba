@@ -26,7 +26,7 @@ func anotar(t: float) -> void:
 	var magos := {}
 	for id in j.magos:
 		var m = j.magos[id]
-		magos["host" if id == 1 else "amigo"] = {"lugar": p2(m.global_position), "muerto": m.muerto, "cadenas": m.conjuro.cadena.size(), "flota": m.altura > 0.1, "lleva": m.sosteniendo.size(), "brazos": [m.tiene("brazo_i"), m.tiene("brazo_d")]}
+		magos["host" if id == 1 else "amigo"] = {"lugar": p2(m.global_position), "muerto": m.muerto, "cadenas": m.conjuro.cadena.size(), "flota": m.altura > 0.1, "lleva": m.sosteniendo.size(), "vida": snappedf(m.vida, 0.1), "bajas": j.bajas.get(id, 0), "brazos": [m.tiene("brazo_i"), m.tiene("brazo_d")]}
 	var ds := []
 	for d in j.dummies:
 		ds.append({"lugar": p2(d.global_position), "muerto": d.muerto, "partes": d.PARTES.map(func(p): return d.tiene(p)), "en_el_aire": d.sostenido})
@@ -34,7 +34,7 @@ func anotar(t: float) -> void:
 	for id in j.cosas: cs[str(id)] = p2(j.cosas[id].global_position)
 	print("FOTO ", JSON.stringify({"t": t, "magos": magos, "dummies": ds, "cosas": cs}))
 	await foto("%s_%02d" % ["host" if host else "amigo", int(t)])
-func correr() -> void:
+func conectar() -> bool:
 	red = root.get_node("Red")
 	host = "--host-local" in OS.get_cmdline_user_args()
 	change_scene_to_file("res://main.tscn")
@@ -42,7 +42,7 @@ func correr() -> void:
 	while red.jugadores.size() < 2:
 		await process_frame
 		if Time.get_ticks_msec() > limite:
-			print("[FALLA] no se conectaron: ", red.estado); quit(1); return
+			print("[FALLA] no se conectaron: ", red.estado); quit(1); return false
 	arranque = Time.get_ticks_msec()
 	await a_los(1.0)
 	j = current_scene
@@ -50,6 +50,9 @@ func correr() -> void:
 	j.cursor_forzado = Vector3(0, 0, -2)
 	ver(j.magos.size() == 2 and amigo() != null, "hay dos magos")
 	ver(j.mago.quien == red.yo(), "manejo el mío")
+	return true
+func correr() -> void:
+	if not await conectar(): return
 	await anotar(1.5)
 	if host and fotos:
 		for m in j.magos.values(): await retrato(m, "retrato_%d" % int(not m.es_mio))

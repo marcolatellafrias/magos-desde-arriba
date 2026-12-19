@@ -1,7 +1,8 @@
 class_name MagoCuerpo
 extends Cuerpo
 ## El cuerpo del mago: malla low poly, túnica y capa de tela, y cómo la magia lo levanta del piso.
-## `cadenas` dice cuánto: 1 le mueve la ropa, 2 lo despega, 3 lo sienta en el aire.
+## `cadenas` dice cuánto: 1 le mueve la ropa, 2 lo despega, 3 lo sienta en el aire,
+## 4 lo desata y 5 lo asciende (lo que se ve alrededor está en Ascenso).
 
 ## Cómo se viste cada jugador: túnica, capa, forro, ribete, barba, y sus formas.
 const ASPECTOS := [
@@ -16,8 +17,8 @@ const ASPECTOS := [
 const ARENA := Color(0.74, 0.63, 0.46)
 const CUERO := Color(0.36, 0.22, 0.14)
 const PIEL := Color(0.9, 0.7, 0.55)
-const ALTURAS := [0.0, 0.0, 0.28, 0.8]  # según cuántas cadenas; después sigue de a poco
-const ALTURA_MAXIMA := 1.35
+const ALTURAS := [0.0, 0.0, 0.28, 0.8, 1.6, 2.5]  # según cuántas cadenas; después sigue de a poco
+const ALTURA_MAXIMA := 3.1
 
 var _tunica: Color
 var _capa: Color
@@ -39,6 +40,7 @@ var _patada := 0.0
 var _flexiona := 0.0
 var _dobla := Vector2.ZERO  # cuánto se van para atrás el gorro y la barba
 var _dobla_v := Vector2.ZERO
+var ascenso := Ascenso.new()
 var _motas: CPUParticles3D
 var _piedritas: Array[MeshInstance3D] = []
 var _color := Color.WHITE
@@ -63,6 +65,8 @@ func armar_mago() -> void:
 		_armar_pierna(s)
 	_capsula()
 	_armar_telas()
+	add_child(ascenso)
+	ascenso.armar(self)
 	_motas = Efectos._emisor("brillo", true, 1, 26, 1.1, 0.16, 0.2, [Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
 	_motas.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	_motas.emission_ring_axis = Vector3.UP
@@ -336,7 +340,7 @@ func _flotar(delta: float) -> void:
 	sosten -= delta
 	var meta := 0.0
 	if caido <= 0.0 and not sostenido:
-		meta = ALTURAS[mini(cadenas, 3)] + maxf(0.0, cadenas - 3) * 0.12
+		meta = ALTURAS[mini(cadenas, 5)] + maxf(0.0, cadenas - 5) * 0.12
 		meta = minf(meta, ALTURA_MAXIMA)
 	if meta >= altura - 0.02:
 		altura = lerpf(altura, meta, minf(1.0, 3.2 * delta))
@@ -351,6 +355,8 @@ func _flotar(delta: float) -> void:
 			Juego.actual.sonidos.tocar("golpe", 1.3 - _venia * 0.4, -14.0 + _venia * 6.0)
 			Juego.actual.efectos.sacudir(_venia * 0.12)
 			soplar(Vector3.UP * 2.5)
+			if _venia > 1.2:  # de tan alto, retumba
+				Juego.actual.efectos.onda(global_position + Vector3.UP * 0.05, _color, _venia * 1.5, 0.35, 0.5)
 			_flexiona = 1.0
 			_venia = 0.0
 
@@ -367,7 +373,7 @@ func _animar(delta: float) -> void:
 	zancada = 1.0 - flota
 	balanceo = sin(Time.get_ticks_msec() * 0.0022) * 0.06 * flota
 	super(delta)
-	_cruce = move_toward(_cruce, 1.0 if cadenas >= 3 and caido <= 0.0 else 0.0, delta * (2.6 if cadenas >= 3 else 6.0))
+	_cruce = move_toward(_cruce, 1.0 if cadenas == 3 and caido <= 0.0 else 0.0, delta * (2.6 if cadenas >= 3 else 6.0))
 	_patada = move_toward(_patada, 0.0, delta * 3.0)
 	_flexiona = move_toward(_flexiona, 0.0, delta * 4.0)
 	modelo.position.y -= _flexiona * 0.03
@@ -388,9 +394,11 @@ func _animar(delta: float) -> void:
 		# Brazos: en el aire se abren, con las palmas para arriba.
 		var brazo: Node3D = partes[["brazo_i", "brazo_d"][i]]
 		var ola := sin(Time.get_ticks_msec() * 0.002 + i * 2.0) * 0.1
-		brazo.rotation.z = s * (0.08 + abierto * (0.75 + 0.25 * cruce + ola))
+		brazo.rotation.z = s * (0.08 + abierto * (0.75 + 0.25 * cruce + ola + 0.45 * ascenso.desatado + 0.75 * ascenso.ascendido))
 		brazo.rotation.x += abierto * 0.35
 		_codos[i].rotation.x = 0.25 + abierto * 0.7 + clampf(pose, 0.0, 1.0) * 0.1
+	# Ascendido, tira la cabeza para atrás.
+	partes["cabeza"].rotation.x = 0.4 * ascenso.ascendido * (1.0 - clampf(pose, 0.0, 1.0) * 0.6)
 	# El gorro y la barba van atrasados, como un resorte.
 	var tira := Vector2(local.x, local.z) * -0.07
 	var agita := minf(cadenas, 5) * 0.05

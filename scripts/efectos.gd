@@ -603,6 +603,11 @@ static func borboton() -> CPUParticles3D:
 
 # --- Cámara y tiempo -------------------------------------------------------
 
+## Un temblor de fondo, mientras dure.
+func temblar(cuanto: float) -> void:
+	_trauma = maxf(_trauma, cuanto)
+
+
 func sacudir(cuanto: float) -> void:
 	_trauma = minf(1.0, _trauma + cuanto)
 

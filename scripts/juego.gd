@@ -12,6 +12,10 @@ var magos := {}  # jugador -> Mago, el mío incluido
 var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
+var bajas := {}  # jugador -> a cuántos mató
+var _ambiental: Environment
+var _sol: DirectionalLight3D
+var _penumbra := 0.0
 var camara: Camera3D
 var hechizos: Hechizos
 var efectos: Efectos
@@ -95,12 +99,19 @@ func registrar(o: Objeto, id: int) -> void:
 		o.freeze = true
 
 
-## Los dummies van en negativo.
+## Los dummies van en negativo, y los magos de -100 para abajo.
 func cosa(id: int) -> Node3D:
+	if id <= -100:
+		for m: Mago in magos.values():
+			if id_de(m) == id:
+				return m
+		return null
 	return dummies[-id - 1] if id < 0 else cosas.get(id)
 
 
 func id_de(n: Node3D) -> int:
+	if n is Mago:
+		return -100 - int(Red.jugadores[(n as Mago).quien].aspecto)
 	return -(n as Dummy).indice - 1 if n is Dummy else (n as Objeto).red_id
 
 
@@ -112,6 +123,33 @@ func mago_cercano(donde: Vector3) -> Mago:
 	return mejor
 
 
+## Para volver a entrar: lo más lejos posible de los demás.
+func lugar_libre(quien: Mago) -> Vector3:
+	var mejor := Vector3(0, 0.1, 8)
+	var lejos := -1.0
+	for p: Vector3 in [Vector3(-7, 0.1, 7), Vector3(7, 0.1, 7), Vector3(-7, 0.1, -8), Vector3(7, 0.1, -8), Vector3(0, 0.1, 9)]:
+		var cerca := 99.0 + randf()
+		for m: Mago in magos.values():
+			if m != quien:
+				cerca = minf(cerca, m.global_position.distance_to(p))
+		if cerca > lejos:
+			lejos = cerca
+			mejor = p
+	return mejor
+
+
+func anotar_baja(de: int, a: int) -> void:
+	if not magos.has(de) or not magos.has(a) or de == a:
+		return
+	bajas[de] = bajas.get(de, 0) + 1
+	if a == Red.yo():
+		hud.decir("Te mató " + magos[de].nombre, Color(1, 0.35, 0.3), 4)
+	elif de == Red.yo():
+		hud.decir("¡Mataste a " + magos[a].nombre + "!", Color(1, 0.85, 0.35), 4)
+	else:
+		hud.decir("%s mató a %s" % [magos[de].nombre, magos[a].nombre], Color.WHITE)
+
+
 func quitar_mago(quien: int) -> void:
 	var m: Mago = magos.get(quien)
 	if m == null or m.es_mio:
@@ -119,6 +157,9 @@ func quitar_mago(quien: int) -> void:
 	hud.decir("Se fue " + m.nombre, Color.GRAY)
 	efectos.humo(m.global_position + Vector3.UP, 12, 0.8)
 	magos.erase(quien)
+	for otro: Mago in magos.values():
+		if otro._lo_lleva == quien:
+			otro.llevado_por(0)
 	m.queue_free()
 
 
@@ -199,6 +240,9 @@ func pasar(que: String, d: Array) -> void:
 			dummies[d[0]].volver()
 		"dummy_pierde":
 			dummies[d[0]].perder(d[1], d[2], d[3])
+		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende
+			if magos.has(d[0]):
+				magos[d[0]].recibir(d[1], d[2], d[3], d[4])
 		"nada", "agarra", "suelta":
 			var m: Mago = magos.get(d[0])
 			if m == null:
@@ -211,10 +255,15 @@ func pasar(que: String, d: Array) -> void:
 				m.sonar("viento", 0.7, -8.0)
 				for id: int in d[1]:
 					var n := cosa(id)
+					if n is Mago:
+						(n as Mago).llevado_por(m.quien)
 					if n != null:
 						efectos.brote(Poderes.TELEQUINESIS, n.global_position + Vector3.UP * 0.5, 14, 3.0, 0.5, 0.5)
 			else:
 				m.sosteniendo = PackedInt32Array()
+				for otro: int in d[1]:
+					if magos.has(otro):
+						magos[otro].soltado(d[2], m.quien, Array(d[3]), d[4])
 				m.sacudir(0.2)
 				m.sonar("lanzar", 0.8, -4.0)
 
@@ -272,8 +321,17 @@ func _process(delta: float) -> void:
 			efectos.onda(mago.destino + Vector3.UP * 0.06, Color(0.4, 0.9, 0.5), 0.5, 0.3, 0.12)
 	# La cámara se corre hacia donde apuntás, para ver dónde cae lo que tirás.
 	var foco := mago.global_position.lerp(cursor(), 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
-	# y se acerca con cada cadena.
-	_zoom = lerpf(_zoom, 1.0 - 0.045 * minf(mago.conjuro.cadena.size(), 5), minf(1.0, 2.5 * delta))
+	# y se acerca con cada cadena, hasta que el mago es demasiado grande para la pantalla.
+	_zoom = lerpf(_zoom, [1.0, 0.95, 0.91, 0.87, 0.93, 1.08][mini(mago.conjuro.cadena.size(), 5)], minf(1.0, 2.5 * delta))
+	# Cuando alguien se desata, el mundo se oscurece.
+	var oscuro := 0.0
+	for m: Mago in magos.values():
+		oscuro = maxf(oscuro, m.ascenso.desatado * 0.35 + m.ascenso.ascendido * 0.25)
+		if m.ascenso.ascendido > 0.5:
+			efectos.temblar(0.3 if m.es_mio else 0.18)
+	_penumbra = lerpf(_penumbra, oscuro, minf(1.0, 4.0 * delta))
+	_ambiental.ambient_light_energy = 0.55 * (1.0 - _penumbra * 0.75)
+	_sol.light_energy = 0.9 * (1.0 - _penumbra)
 	camara.position = camara.position.lerp(foco + CAMARA * _zoom, minf(1.0, 4.0 * delta))
 
 
@@ -288,6 +346,7 @@ func _ambiente() -> void:
 	e.glow_enabled = true
 	e.glow_intensity = 0.7
 	e.glow_bloom = 0.05
+	_ambiental = e
 	var w := WorldEnvironment.new()
 	w.environment = e
 	add_child(w)
@@ -296,6 +355,7 @@ func _ambiente() -> void:
 	sol.light_color = Color(1, 0.93, 0.82)
 	sol.light_energy = 0.9
 	sol.shadow_enabled = true
+	_sol = sol
 	add_child(sol)
 
 

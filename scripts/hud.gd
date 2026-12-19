@@ -58,8 +58,20 @@ func _draw() -> void:
 	var centro := j.camara.unproject_position(j.mago.global_position + Vector3.UP * 0.9)
 	_poderes(j.mago.conjuro)
 	for m: Mago in j.magos.values():
+		if m.muerto:
+			continue
+		var alto := j.camara.unproject_position(m.global_position + Vector3.UP * (2.7 + m.altura))
 		if not m.es_mio:
-			_centrado(j.camara.unproject_position(m.global_position + Vector3.UP * (2.7 + m.altura)), m.nombre, 15, Color(1, 1, 1, 0.8))
+			_centrado(alto, m.nombre, 15, Color(1, 1, 1, 0.8))
+		if m.vida < Mago.VIDA_MAX:  # sólo si está lastimado
+			var queda := maxf(0.0, m.vida / Mago.VIDA_MAX)
+			draw_rect(Rect2(alto + Vector2(-27, 5), Vector2(54, 7)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(alto + Vector2(-26, 6), Vector2(52 * queda, 5)), Color(0.85, 0.15, 0.12).lerp(Color(0.45, 0.85, 0.4), queda))
+	if j.magos.size() > 1:
+		var tabla := PackedStringArray()
+		for m: Mago in j.magos.values():
+			tabla.append("%s  %d" % [m.nombre, j.bajas.get(m.quien, 0)])
+		_centrado(Vector2(size.x / 2.0, 34), "     ".join(tabla), 20, Color(1, 1, 1, 0.85))
 	for d in _numeros:
 		var p := j.camara.unproject_position(d.donde + Vector3.UP * d.t * 1.5)
 		_centrado(p, str(d.n), 16 + mini(26, int(d.n / 5.0)), Color(1, 0.95, 0.6, 1.0 - d.t))

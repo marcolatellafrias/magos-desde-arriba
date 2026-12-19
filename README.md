@@ -17,6 +17,8 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 - Uno toca «Abrir partida», arriba a la derecha, y le pasa el código de cinco letras al otro.
 - El otro escribe el código y toca «Unirse».
 - También se puede desde la lista de amigos de Steam: «Unirse a la partida».
+- Hay fuego amigo: los hechizos lastiman al otro mago, y con telequinesis lo podés agarrar y revolear. Arriba se cuenta cuántas veces mató cada uno. El que abre lo puede apagar en el panel (F1).
+- Todos tienen que tener la misma versión del juego.
 - Cuando alguien entra, la arena arranca de nuevo.
 - Steam los va a mostrar jugando «Spacewar»: es su app de prueba.
 
@@ -38,6 +40,9 @@ Cada poder tiene su ritmo, dibujado en su tarjeta: punto es tocar, barra es mant
 Apretá cuando la línea entra en la franja de runas alrededor del mago.
 Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
 cuanto más larga, más fuerte, pero si errás te explota en la cara.
+
+Con cada cadena el mago se transforma: a la tercera flota, a la cuarta se desata y a la quinta asciende.
+Cuidado: un golpe fuerte te corta lo que estabas cargando.
 
 ## Créditos
 
