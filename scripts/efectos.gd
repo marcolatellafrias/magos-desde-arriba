@@ -608,6 +608,7 @@ func explosion(donde: Vector3, cadena: Array, potencia: float, radio: float, pro
 		for i in int(potencia):  # cascotes
 			var o := Objeto.roca(randf_range(0.15, 0.34), Color(0.36, 0.34, 0.38), 0.2, 3.0)
 			o.remove_from_group("movible")
+			o.collision_layer = Objeto.RESTOS
 			Juego.actual.add_child(o)
 			var a := randf() * TAU
 			o.global_position = donde + Vector3(cos(a), 0.4, sin(a)) * 0.6

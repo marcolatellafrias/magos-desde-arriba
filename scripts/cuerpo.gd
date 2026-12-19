@@ -3,6 +3,7 @@ extends CharacterBody3D
 ## Muñeco de cajas que camina, se cae y se desarma. Lo comparten el mago y los dummies.
 
 const GRAVEDAD := 22.0
+const TUMBA := 12.0  # empujón (por unidad de peso) desde el que te tira al piso; menos, sólo te corre
 const PARTES := ["cabeza", "brazo_i", "brazo_d", "pierna_i", "pierna_d", "torso"]
 
 var modelo := Node3D.new()
@@ -14,6 +15,20 @@ var peso := 1.0  # lo que cuesta empujarlo
 var talla := 1.0
 var tirador := 0  # el último que le pegó
 var fuego := 0.0  # segundos que le quedan ardiendo
+var electrico := 0.0  # segundos con espasmos: no camina ni hace nada
+var cargado := 0.0  # después le quedan chispas: el próximo golpe salta a otro
+var nivel := 0  # cómo quedó al morir (ver Muertes)
+var marcha := 1.0  # -1 si camina para atrás
+var _de_que := -1  # el elemento que lo mató
+var _cadaver: Cadaver
+var _manto: StandardMaterial3D
+var _cubierto := false
+var _tizne := 0.0  # cuánto lo ennegreció el fuego
+var _tambaleo := 0.0  # lo corrieron sin tirarlo
+var _llama: CPUParticles3D
+var _humo: CPUParticles3D
+var _chispas: CPUParticles3D
+var _fogata: OmniLight3D
 var frio := 0.0  # de 0 a 1: cada vez más lento; al llegar a 1 se congela
 var congelado := 0.0
 var _tibio := 0.0  # recién descongelado: cuesta más volver a congelarlo
@@ -104,17 +119,22 @@ func arrancar(nombre: String, velocidad: Vector3) -> void:
 		copia.scale *= talla
 		trozo.add_child(copia)
 	trozo.preparar(pivote.get_meta("tamano") * talla, 0.6 * talla, 7.0)
-	trozo.sangra = 2.0
+	var seca := _de_que in Muertes.SECAS
+	trozo.collision_layer = Objeto.RESTOS
+	trozo.sangra = 0.0 if seca else 2.0
 	# La punta cortada, roja y chorreando.
 	var corte := MeshInstance3D.new()
 	corte.mesh = Efectos.caja(Vector3(0.15, 0.06, 0.15))
-	corte.material_override = Efectos.mate(Efectos.SANGRE)
+	corte.material_override = Efectos.mate(Muertes.color(_de_que) if seca else Efectos.SANGRE)
 	corte.position = -centro * talla
 	trozo.add_child(corte)
 	var sale := Efectos.borboton()
 	sale.position = -centro * talla
 	sale.direction = Vector3.UP if centro.y <= 0.0 else Vector3.DOWN
-	trozo.add_child(sale)
+	if seca:
+		sale.free()
+	else:
+		trozo.add_child(sale)
 	Juego.actual.add_child(trozo)
 	Juego.actual.registrar(trozo, _ids.get(nombre, 0))
 	_ids.erase(nombre)
@@ -122,9 +142,10 @@ func arrancar(nombre: String, velocidad: Vector3) -> void:
 	trozo.global_transform = Transform3D(pivote.global_basis.orthonormalized(), pivote.to_global(centro))
 	trozo.linear_velocity = velocidad
 	trozo.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
-	Juego.actual.efectos.sangrar(pivote.global_position, velocidad * 0.25, 5)
+	if not seca:
+		Juego.actual.efectos.sangrar(pivote.global_position, velocidad * 0.25, 5)
 	pivote.visible = false
-	if _munones.has(nombre) and tiene("torso"):
+	if _munones.has(nombre) and tiene("torso") and not muerto:
 		_munones[nombre].visible = true
 		_sangrado = 3.0
 		var chorro := Efectos.borboton()
@@ -150,12 +171,132 @@ func desarmar(impulso: Vector3, dispersion: float) -> void:
 		arrancar(nombre, impulso + Vector3(cos(a), randf_range(0.7, 1.5), sin(a)) * dispersion)
 	for tapa: Node3D in _munones.values():
 		tapa.visible = false
-	Juego.actual.efectos.sangrar(global_position + Vector3.UP, impulso, 14)
-	Juego.actual.efectos.manchar(global_position, 2.6)
-	_sangrado = 0.0
+	if not _de_que in Muertes.SECAS:
+		Juego.actual.efectos.sangrar(global_position + Vector3.UP, impulso, 14)
+		Juego.actual.efectos.manchar(global_position, 2.6)
+
+
+## La muerte, en todas las máquinas: el elemento dice cómo queda, y el nivel, cuánto.
+func morir_como(impulso: Vector3, con: int, cuanto: int) -> void:
+	_de_que = con
+	nivel = cuanto
 	muerto = true
 	sostenido = false
+	fuego = 0.0
+	frio = 0.0
+	congelado = 0.0
+	electrico = 0.0
+	cargado = 0.0
+	caido = 0.0
+	_sangrado = 0.0
+	_mostrar_frio()
+	_mostrar_estados(0.0)
 	_colision.set_deferred("disabled", true)
+	_apagar()
+	match cuanto:
+		Muertes.ENTERO:
+			if con == Poderes.PORTAL:  # la mitad quedó del otro lado
+				for p: String in ["pierna_i", "pierna_d"]:
+					arrancar(p, -impulso * 0.5 + Vector3.UP * 3.0)
+			_cadaver = Cadaver.de(self, con, impulso)
+		Muertes.DESMEMBRADO:
+			var color := Muertes.color(con)
+			if color.a > 0.0:
+				cubrir(color, Color(0.1, 0.22, 0.34) if con == Poderes.HIELO else Color.BLACK)
+			if con == Poderes.HIELO:
+				Muertes.astillar(global_position, talla, impulso)
+			elif con == Poderes.RAYO or con == Poderes.FUEGO:
+				Juego.actual.efectos.humo(global_position + Vector3.UP * talla, 8, 0.7)
+			desarmar(impulso, 5.0)
+		_:
+			modelo.visible = false
+			Muertes.desintegrar(global_position, con, impulso, talla)
+
+
+## Lo que haya que calmar cuando deja de moverse solo.
+func _apagar() -> void:
+	pass
+
+
+func electrocutar(segundos: float) -> void:
+	if muerto or segundos <= 0.0:
+		return
+	electrico = maxf(electrico, segundos / sqrt(peso))
+	cargado = 5.0
+
+
+func _mallas() -> Array[Node]:
+	return modelo.find_children("*", "MeshInstance3D", true, false)
+
+
+## Una capa de color encima de todo el cuerpo. Transparente la saca.
+func cubrir(color: Color, brillo := Color.BLACK) -> void:
+	tiznar(color)
+	var hay := color.a > 0.01
+	if hay:
+		if _manto == null:
+			_manto = Muertes.manto()
+		_manto.albedo_color = color
+		_manto.emission = brillo
+	if hay != _cubierto:
+		_cubierto = hay
+		for m: MeshInstance3D in _mallas():
+			m.material_overlay = _manto if hay else null
+
+
+## La ropa suelta, si tiene.
+func tiznar(_color_: Color) -> void:
+	pass
+
+
+## Que se note que arde o que lo agarró la corriente. En todas las máquinas.
+func _mostrar_estados(delta: float) -> void:
+	var arde := fuego > 0.0 and not muerto
+	var corriente := electrico > 0.0 and not muerto
+	if arde and _llama == null:
+		_llama = Efectos.estela(Poderes.FUEGO, 0.42 * talla, 30)
+		_llama.position.y = 0.8 * talla
+		_llama.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_llama.emission_box_extents = Vector3(0.28, 0.75, 0.28) * talla
+		_llama.gravity = Vector3.UP * 6.0
+		add_child(_llama)
+		_humo = Efectos._emisor("bocanada", false, 4, 12, 1.5, 0.55 * talla, 2.4, [Color(0.1, 0.09, 0.1, 0.0), Color(0.12, 0.11, 0.12, 0.6), Color(0.3, 0.3, 0.32, 0)])
+		_humo.gravity = Vector3.UP * 4.0
+		_humo.position.y = 1.7 * talla
+		_humo.anim_speed_min = 1.0
+		_humo.anim_speed_max = 1.0
+		add_child(_humo)
+		_fogata = OmniLight3D.new()
+		_fogata.light_color = Color(1, 0.5, 0.15)
+		_fogata.omni_range = 4.5 * talla
+		_fogata.position.y = 1.4 * talla
+		add_child(_fogata)
+	if _llama != null:
+		_llama.emitting = arde
+		_humo.emitting = arde
+		_fogata.visible = arde
+		_fogata.light_energy = randf_range(1.4, 2.6)
+	if (corriente or cargado > 0.0) and _chispas == null and not muerto:
+		_chispas = Efectos.estela(Poderes.RAYO, 0.5 * talla, 16)
+		_chispas.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_chispas.emission_box_extents = Vector3(0.35, 0.8, 0.35) * talla
+		_chispas.position.y = 0.9 * talla
+		add_child(_chispas)
+	if _chispas != null:
+		_chispas.emitting = corriente or (cargado > 0.0 and not muerto and randf() < 0.25)
+	if muerto:
+		return
+	_tizne = move_toward(_tizne, 0.72 if arde else 0.0, delta * (0.4 if arde else 0.12))
+	if corriente:
+		if randf() < 0.12:
+			Juego.actual.efectos.chispas(global_position + Vector3.UP * randf_range(0.4, 1.6) * talla, Poderes.COLORES[Poderes.RAYO], 6, 6.0, 0.45)
+		# Parpadea entre blanco y negro, como si se le vieran los huesos.
+		var blanco := randf() < 0.5
+		cubrir(Color(0.75, 0.92, 1.0, 0.75) if blanco else Color(0.03, 0.04, 0.1, 0.8), Color(0.35, 0.6, 1.0) if blanco else Color.BLACK)
+	elif frio > 0.1 and not arde:
+		cubrir(Color(Muertes.ESCARCHA, frio * 0.5))
+	else:
+		cubrir(Color(Muertes.CARBON, _tizne), Color(0.5, 0.12, 0.02) * (_tizne if arde else 0.0))
 
 
 func enfriar(cuanto: float) -> void:
@@ -169,6 +310,8 @@ func enfriar(cuanto: float) -> void:
 
 func _templar(delta: float) -> void:
 	_tibio -= delta
+	electrico -= delta
+	cargado -= delta
 	frio = maxf(0.0, frio - 0.15 * delta)
 	if congelado > 0.0:
 		congelado -= delta
@@ -209,7 +352,25 @@ func rearmar() -> void:
 	frio = 0.0
 	congelado = 0.0
 	fuego = 0.0
+	electrico = 0.0
+	cargado = 0.0
+	nivel = 0
+	_de_que = -1
+	_tizne = 0.0
+	_tambaleo = 0.0
+	if _cadaver != null:
+		if is_instance_valid(_cadaver) and _cadaver.mago != null:
+			_cadaver.queue_free()
+		_cadaver = null
+	for m: MeshInstance3D in _mallas():
+		m.material_overlay = null
+	_manto = null  # los pedazos que quedaron por ahí se guardan el viejo
+	_cubierto = false
+	tiznar(Color(0, 0, 0, 0))
+	modelo.visible = true
 	for nombre: String in PARTES:
+		partes[nombre].rotation = Vector3.ZERO
+		partes[nombre].scale = Vector3.ONE
 		reponer(nombre)
 	muerto = false
 	caido = 0.0
@@ -224,9 +385,13 @@ func rearmar() -> void:
 
 func empujar(impulso: Vector3) -> void:
 	impulso /= peso
+	var plano := Vector2(impulso.x, impulso.z).length()
+	if plano > TUMBA:
+		caido = maxf(caido, minf(1.8, 0.55 + (plano - TUMBA) * 0.06))
+	elif plano > 2.0 and caido <= 0.0:  # lo corre, y sigue parado
+		_tambaleo = minf(1.0, 0.35 + plano / TUMBA)
+		impulso.y = minf(impulso.y, 1.5)
 	empuje += impulso
-	if Vector2(impulso.x, impulso.z).length() > 8.5:
-		caido = maxf(caido, 0.75)
 
 
 func mirar(dir: Vector3, peso := 1.0) -> void:
@@ -242,7 +407,7 @@ func mover(delta: float) -> float:
 		empuje.y -= GRAVEDAD * delta
 	if is_on_floor():
 		caido = maxf(0.0, caido - delta)
-	var camina := andar * (1.0 - 0.65 * minf(1.0, frio)) if caido <= 0.0 and not sostenido and congelado <= 0.0 else Vector3.ZERO
+	var camina := andar * (1.0 - 0.65 * minf(1.0, frio)) if caido <= 0.0 and not sostenido and congelado <= 0.0 and electrico <= 0.0 else Vector3.ZERO
 	velocity = empuje + camina
 	var antes := velocity
 	move_and_slide()
@@ -253,7 +418,7 @@ func mover(delta: float) -> float:
 		# Roce con el piso.
 		var plano := Vector2(empuje.x, empuje.z).move_toward(Vector2.ZERO, roce * (0.2 if congelado > 0.0 else 1.0) * delta)  # congelado, resbala
 		empuje = Vector3(plano.x, maxf(empuje.y, -0.5), plano.y)
-	volando = not is_on_floor() and empuje.length() > 8.0
+	volando = not is_on_floor() and empuje.length() > 8.0 and (caido > 0.0 or sostenido)
 	_animar(delta)
 	_gotear(delta)
 	return perdida
@@ -269,7 +434,7 @@ func _gotear(delta: float) -> void:
 
 func _animar(delta: float) -> void:
 	var paso := Vector2(andar.x, andar.z).length()
-	_fase += paso * delta * 2.6
+	_fase += paso * delta * 2.6 * marcha
 	var abre := sin(_fase) * minf(1.0, paso / 3.0) * 0.8 * zancada
 	partes["pierna_i"].rotation.x = abre
 	partes["pierna_d"].rotation.x = -abre
@@ -286,6 +451,19 @@ func _animar(delta: float) -> void:
 	if tirado:
 		alto = 0.2
 	var peso := minf(1.0, 10.0 * delta)
-	modelo.rotation.x = lerp_angle(modelo.rotation.x, 1.45 if tirado else inclina.x, peso)
+	modelo.rotation.x = lerp_angle(modelo.rotation.x, 1.45 if tirado else inclina.x + _tambaleo * 0.5, peso)
 	modelo.rotation.z = lerp_angle(modelo.rotation.z, ladeo + inclina.y, peso)
 	modelo.position.y = lerpf(modelo.position.y, alto, peso)
+	_tambaleo = maxf(0.0, _tambaleo - delta * 2.2)
+	_temblar()
+
+
+## Espasmos, o los brazos que buscan el equilibrio.
+func _temblar() -> void:
+	if electrico > 0.0:
+		modelo.rotation += Vector3(randf_range(-0.14, 0.14), randf_range(-0.1, 0.1), randf_range(-0.18, 0.18))
+		for p: String in ["brazo_i", "brazo_d", "cabeza"]:
+			partes[p].rotation = Vector3(randf_range(-0.2, 0.7), 0, randf_range(0.2, 1.2) * (-1.0 if p == "brazo_i" else 1.0)) if p != "cabeza" else Vector3(randf_range(-0.2, 0.5), randf_range(-0.4, 0.4), 0)
+	elif _tambaleo > 0.0:
+		partes["brazo_i"].rotation.z -= _tambaleo * 1.3
+		partes["brazo_d"].rotation.z += _tambaleo * 1.3

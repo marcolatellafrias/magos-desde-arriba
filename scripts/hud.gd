@@ -60,8 +60,13 @@ func _draw() -> void:
 	for m: Mago in j.magos.values():
 		if m.espera_vida:
 			var alli := j.camara.unproject_position(m.global_position + Vector3.UP * 2.2)
-			_centrado(alli, "Caíste" if m == j.mago else m.nombre + " cayó", 17, Poderes.COLORES[Poderes.VIDA])
-			_centrado(alli + Vector2(0, 19), "te tienen que revivir" if m == j.mago else "apuntale y lanzá Vida", 13, Color(1, 1, 1, 0.8))
+			var mio := m == j.mago
+			var que: String = {Muertes.DESMEMBRADO: "quedaste en pedazos: hace falta más Vida" if mio else "en pedazos: lanzale mucha Vida",
+				Muertes.DESINTEGRADO: "no quedó nada: te tienen que llevar al altar" if mio else "no quedó nada: juntalo y llevalo al altar"}.get(m.nivel, "te tienen que revivir" if mio else "apuntale y lanzá Vida")
+			if m.magos_portador() != null:
+				que = "lo lleva " + m.magos_portador().nombre
+			_centrado(alli, "Caíste" if mio else m.nombre + " cayó", 17, Poderes.COLORES[Poderes.VIDA])
+			_centrado(alli + Vector2(0, 19), que, 13, Color(1, 1, 1, 0.8))
 		if m.muerto:
 			continue
 		var alto := j.camara.unproject_position(m.global_position + Vector3.UP * (2.7 + m.altura))
@@ -95,12 +100,13 @@ func _draw() -> void:
 	if ayuda and not o.activa:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E: los elementos de tu varita (Tab para cambiarlos). Nadie repite los de otro",
+			"Q W E R: las gemas de tu bastón. Tab: inventario. Hay una sola gema de cada elemento",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
+			"Un golpe de 4 desmembra y uno de 7 desintegra: a ése sólo lo revive el altar",
 			"Telequinesis: dejá apretado el clic, revoleá y soltá", "T: con o sin círculo   ·   H: esconder esto"]
 		for i in lineas.size():
 			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
@@ -108,10 +114,17 @@ func _draw() -> void:
 
 func _poderes(c: Conjuro) -> void:
 	var ancho := 218.0
-	var x0 := size.x / 2.0 - ancho * 1.5
+	var x0 := size.x / 2.0 - ancho * Mago.gemas.size() / 2.0
 	var y := size.y - 92.0
-	for i in Mago.varita.size():
-		var p: int = Mago.varita[i]
+	for i in Mago.gemas.size():
+		var p: int = Mago.gemas[i]
+		if p == -1:
+			var vacia := Rect2(x0 + i * ancho + 4, y, ancho - 8, 78)
+			draw_rect(vacia, Color(0.07, 0.07, 0.12, 0.5))
+			draw_rect(vacia, Color(1, 1, 1, 0.15), false, 2.0)
+			_texto(vacia.position + Vector2(12, 33), Poderes.LETRAS[i], 28, Color(1, 1, 1, 0.3))
+			_texto(vacia.position + Vector2(46, 30), "sin gema (Tab)", 16, Color(1, 1, 1, 0.4))
+			continue
 		var va := c.figura != -1 or Poderes.se_mezcla(c.cadena, p)
 		var g := _golpe_tecla[p]
 		var color: Color = Poderes.COLORES[p] if va else Color(0.35, 0.35, 0.4)
@@ -124,7 +137,7 @@ func _poderes(c: Conjuro) -> void:
 		_texto(caja.position + Vector2(12, 62), _que_haria(c.cadena, p), 14, Color(1, 1, 1, 0.8))
 	_cadenas(c, Vector2(size.x / 2.0, y - 62))
 	if c.racha > 0:
-		_texto(Vector2(x0 + ancho * 3 + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
+		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
 
 
 ## Lo que pasaría si tocás ese elemento ahora.
@@ -139,7 +152,7 @@ func _que_haria(cadena: Array, p: int) -> String:
 
 
 func _letra(p: int) -> String:
-	var i := Mago.varita.find(p)
+	var i := Mago.gemas.find(p)
 	return Poderes.LETRAS[i] if i != -1 else Poderes.NOMBRES[p][0]
 
 

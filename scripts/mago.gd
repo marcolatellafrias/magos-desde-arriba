@@ -10,7 +10,8 @@ const CURA := 15.0  # por segundo
 const LENTO := 1.6  # cuánto se estira el pulso cuando le dan tiempo
 const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 
-static var varita: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO]  # la mía; queda entre partidas
+static var gemas: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO]  # las que llevo, en el orden de las teclas; -1, lugar vacío
+static var baston := 2  # cuál llevo (ver Baston.LISTA)
 
 var es_mio := true  # lo maneja esta máquina
 var bot := false  # …pero no yo
@@ -26,7 +27,9 @@ var agarra := false  # tiene apretado el clic
 var sosteniendo := PackedInt32Array()  # lo que lleva con la mente
 var vida := VIDA_MAX
 var _calma := 0.0
-var _llama: CPUParticles3D
+var portador := 0  # quién lleva lo que quedó de mí al altar
+var bebe := 0.0  # segundos que le quedan de bebé
+var _corrido := Vector3.INF  # lo empujaron estando quieto: se queda donde lo dejen
 var _a_salvo := 0.0  # recién vuelto: no le pegan
 var _de := 0  # el último que le pegó
 var _revoleado := 0.0  # lo tiraron: si se estrella, duele
@@ -53,17 +56,14 @@ func _ready() -> void:
 	_luz.light_energy = 0.0
 	add_child(_luz)
 	add_child(circulo)
-	_llama = Efectos.estela(Poderes.FUEGO, 0.42, 22)
-	_llama.position.y = 1.0
-	_llama.gravity = Vector3.UP * 5.0
-	_llama.emitting = false
-	add_child(_llama)
 	_reloj = Efectos.estela(Poderes.TIEMPO, 0.75, 26)
 	_reloj.position.y = 1.0
 	_reloj.emitting = false
 	add_child(_reloj)
 	destino = global_position
 	circulo.opaco = 1.0 if _soy_yo() else 0.45
+	_equipar()
+	Red.cambio.connect(_equipar)
 	if not es_mio:
 		return
 	conjuro.nota.connect(_al_tocar)
@@ -77,6 +77,13 @@ func _ready() -> void:
 		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
 	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
 	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("¡No entran más cadenas, lanzá!", Color.YELLOW))
+
+
+func _equipar() -> void:
+	if bot:
+		equipar(0, [Poderes.FUEGO])
+	elif Red.jugadores.has(quien):
+		equipar(Red.jugadores[quien].baston, Red.jugadores[quien].gemas)
 
 
 func _soy_yo() -> bool:
@@ -99,13 +106,15 @@ func decir(texto: String, color: Color, fuerza := 1) -> void:
 
 func empujar(impulso: Vector3) -> void:
 	if es_mio:
+		if Vector2(destino.x - global_position.x, destino.z - global_position.z).length() < 0.3:
+			_corrido = destino
 		super(impulso)
 
 
 # --- Que le peguen -----------------------------------------------------------
 
 ## Llega en todas las máquinas; lo aplica la del golpeado.
-func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
+func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fuerza: float, descarga: float) -> void:
 	if muerto or _a_salvo > 0.0:
 		return
 	tirador = de
@@ -116,6 +125,7 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
 		return
 	_de = de
 	fuego = maxf(fuego, quema)
+	electrocutar(descarga)
 	if impulso.length() > 4.0:
 		_revoleado = 2.0
 	empujar(impulso)
@@ -126,20 +136,17 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float) -> void:
 		sacudir(0.15 + dano * 0.008)
 		sonar("golpe", 0.8, -4.0)
 	# Un golpe que voltea, o uno fuerte, corta lo que estabas cargando.
-	if conjuro.activo() and (caido > 0.0 or dano >= 18.0):
+	if conjuro.activo() and (caido > 0.0 or dano >= 18.0 or electrico > 0.0):
 		conjuro.cortar()
 		_al_cortar()
-	_perder_vida(dano, impulso)
+	_perder_vida(dano, impulso, con, fuerza)
 
 
-func _perder_vida(dano: float, impulso: Vector3) -> void:
-	var antes := vida
+func _perder_vida(dano: float, impulso: Vector3, con: int, fuerza: float) -> void:
 	vida -= dano
 	if vida <= 0.0:
-		_morir(impulso * 0.6, 3.0 + minf(9.0, dano * 0.08))
-		return
-	# Cada cuarto de vida se va un miembro, como a los dummies.
-	for i in int(ceilf(antes / 25.0) - ceilf(vida / 25.0)):
+		_morir(impulso * 0.6, Poderes.HIELO if congelado > 0.0 else con, fuerza)
+	elif fuerza >= Muertes.PARTE and dano >= 12.0:  # uno fuerte de verdad se lleva un miembro
 		var quedan := MIEMBROS.filter(tiene)
 		if not quedan.is_empty():
 			var cual: String = quedan.pick_random()
@@ -157,10 +164,11 @@ func _al_cortar() -> void:
 	decir("¡Te cortaron la cadena!", Color(1, 0.5, 0.35))
 
 
-func _morir(impulso: Vector3, dispersion: float) -> void:
+func _morir(impulso: Vector3, con := -1, fuerza := 1.0) -> void:
 	conjuro.cortar()
-	Red.contar("muere", [conjuro.foto(), impulso, dispersion, _de])
-	_caer(impulso, dispersion, _de)
+	var cuanto := Muertes.nivel(fuerza, peso)
+	Red.contar("muere", [conjuro.foto(), impulso, con, cuanto, _de])
+	_caer(impulso, con, cuanto, _de)
 	if espera_vida:
 		return
 	await get_tree().create_timer(3.0).timeout
@@ -171,10 +179,10 @@ func _morir(impulso: Vector3, dispersion: float) -> void:
 
 
 ## Vuelve donde cayó, con lo que le dieron.
-func revivir(con: float) -> void:
+func revivir(con: float, en: Variant = null) -> void:
 	if not es_mio or not espera_vida:
 		return
-	var lugar := global_position * Vector3(1, 0, 1) + Vector3.UP * 0.1
+	var lugar: Vector3 = en if en != null else global_position * Vector3(1, 0, 1) + Vector3.UP * 0.1
 	con = clampf(con, 10.0, VIDA_MAX)
 	Red.contar("vuelve", [conjuro.foto(), lugar, con])
 	volver(lugar, con)
@@ -201,10 +209,12 @@ func dar_tiempo(segundos: float) -> void:
 		decir("Tenés más tiempo: %d s" % roundi(segundos), Poderes.COLORES[Poderes.TIEMPO], 2)
 
 
-func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
+func _caer(impulso: Vector3, con: int, cuanto: int, de: int) -> void:
 	_vaciar_orbes()
-	desarmar(impulso, dispersion)
-	fuego = 0.0
+	bebe = 0.0
+	talla = 1.0
+	portador = 0
+	morir_como(impulso, con, cuanto)
 	tiempo_extra = 0.0
 	conjuro.demorar(1.0)
 	espera_vida = Juego.actual.oleadas.activa
@@ -213,10 +223,6 @@ func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
 		Juego.actual.add_child(_alma)
 		_alma.global_position = global_position * Vector3(1, 0, 1)
 	_lo_lleva = 0
-	_llama.emitting = false
-	frio = 0.0
-	congelado = 0.0
-	_mostrar_frio()
 	sosteniendo = PackedInt32Array()
 	sacudir(0.5)
 	Juego.actual.sonidos.tocar("golpe", 0.5, -2.0)
@@ -225,6 +231,7 @@ func _caer(impulso: Vector3, dispersion: float, de: int) -> void:
 
 func volver(lugar: Vector3, con := VIDA_MAX) -> void:
 	espera_vida = false
+	portador = 0
 	if _alma != null:
 		_alma.queue_free()
 		_alma = null
@@ -273,7 +280,7 @@ func _sufrir(delta: float) -> void:
 	if fuego > 0.0:
 		fuego -= delta
 		_calma = 0.0
-		_perder_vida(4.0 * delta, Vector3.UP * 2.0)
+		_perder_vida(4.0 * delta, Vector3.UP * 2.0, Poderes.FUEGO, 1.0)
 	elif _calma > CALMA and vida < VIDA_MAX and (not Juego.actual.oleadas.activa or Juego.actual.oleadas.calma > 0.0):
 		# Se cura, y con cada cuarto le vuelve a crecer algo.
 		var antes := vida
@@ -303,13 +310,13 @@ func _estrellarse(perdida: float) -> void:
 		Juego.actual.hechizos.estallar(global_position + Vector3.UP * 0.4, c)
 	_calma = 0.0
 	Juego.actual.hud.numero(global_position + Vector3.UP * 2.0, roundi(perdida))
-	_perder_vida(perdida, -empuje * 0.2)
+	_perder_vida(perdida, -empuje * 0.2, Poderes.VIENTO, perdida / 8.0)
 
 
 # --- Para las otras máquinas -------------------------------------------------
 
 func estado() -> Array:
-	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 32 * int(congelado > 0.0)
+	var como := int(caido > 0.0) + 2 * int(volando) + 4 * int(agarra) + 8 * int(sostenido) + 32 * int(congelado > 0.0) + 64 * int(electrico > 0.0) + 128 * int(cargado > 0.0) + 256 * int(_tambaleo > 0.3)
 	return [global_position, rotation.y, andar, mira, como, conjuro.foto(), vida, fuego, frio]
 
 
@@ -321,7 +328,15 @@ func recibir_estado(d: Array) -> void:
 	volando = d[4] & 2 != 0
 	agarra = d[4] & 4 != 0
 	sostenido = d[4] & 8 != 0
+	if muerto:  # el estado viejo llega después de la noticia; el cuerpo queda donde dice su dueño
+		if portador == 0:
+			global_position = global_position.lerp(d[0], 0.12)
+		return
 	congelado = 1.0 if d[4] & 32 else 0.0
+	electrico = 1.0 if d[4] & 64 else 0.0
+	cargado = 1.0 if d[4] & 128 else 0.0
+	if d[4] & 256:
+		_tambaleo = maxf(_tambaleo, 0.7)
 	vida = d[6]
 	fuego = d[7]
 	frio = d[8]
@@ -345,7 +360,7 @@ func suceso(que: String, d: Array) -> void:
 		"crece":
 			crecer(d[1])
 		"muere":
-			_caer(d[1], d[2], d[3])
+			_caer(d[1], d[2], d[3], d[4])
 		"vuelve":
 			volver(d[1], d[2])
 		"rondas":  # el que manda las empieza o las corta
@@ -362,6 +377,7 @@ func suceso(que: String, d: Array) -> void:
 
 func _seguir_copia(delta: float) -> void:
 	_mostrar_frio()
+	marcha = -1.0 if andar.dot(-global_basis.z) < -0.1 else 1.0
 	mira = mira.lerp(_mira_meta, minf(1.0, 25.0 * delta))
 	if not _copia.vacia():
 		var antes := global_position
@@ -378,7 +394,7 @@ func mano() -> Vector3:
 
 
 func apretar_poder(poder: int) -> void:
-	if not muerto and bloqueo <= 0.0 and congelado <= 0.0:
+	if not muerto and bloqueo <= 0.0 and congelado <= 0.0 and electrico <= 0.0:
 		conjuro.presionar(poder)
 
 
@@ -388,7 +404,7 @@ func soltar_poder(poder: int) -> void:
 
 
 func apretar_lanzar() -> void:
-	if not muerto and bloqueo <= 0.0 and congelado <= 0.0:
+	if not muerto and bloqueo <= 0.0 and congelado <= 0.0 and electrico <= 0.0:
 		conjuro.lanzar()
 
 
@@ -399,6 +415,8 @@ func _apuntar() -> void:
 
 func _process(delta: float) -> void:
 	_reloj.emitting = conjuro.lento > 1.0 and not muerto
+	if _alma != null:
+		_alma.global_position = global_position * Vector3(1, 0, 1)
 	bloqueo -= delta
 	if es_mio:
 		conjuro.avanzar(delta)
@@ -435,6 +453,13 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_a_salvo -= delta
+	_mostrar_estados(delta)
+	if bebe > 0.0:
+		bebe -= delta
+		if bebe <= 0.0:
+			_de_tamano(1.0)
+	if muerto and magos_portador() != null:  # lo que quedó va encima del que lo lleva
+		global_position = magos_portador().global_position
 	if not muerto:
 		# Sostener algo con la mente también lo despega un poco.
 		cadenas = maxi(conjuro.cadena.size(), 0 if sosteniendo.is_empty() else 2)
@@ -444,24 +469,48 @@ func _physics_process(delta: float) -> void:
 				_moverse(delta)
 		else:
 			_seguir_copia(delta)
-		_llama.emitting = fuego > 0.0 and not muerto
 	flamear(delta)
 	ascenso.actualizar(self, _color, delta)
 
 
+func magos_portador() -> Mago:
+	return Juego.actual.magos.get(portador) if portador != 0 else null
+
+
+## La pifia del tiempo: un rato de bebé, rápido y con la magia a la mitad.
+func volverse_bebe(segundos: float) -> void:
+	bebe = segundos
+	_de_tamano(0.5)
+	decir("¡Sos un bebé!", Poderes.COLORES[Poderes.TIEMPO], 4)
+
+
+func _de_tamano(cuanto: float) -> void:
+	talla = cuanto
+	partes["cabeza"].scale = Vector3.ONE * (1.0 if cuanto == 1.0 else 1.6)
+	create_tween().tween_property(modelo, "scale", Vector3.ONE * cuanto, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Juego.actual.efectos.brote(Poderes.TIEMPO, global_position + Vector3.UP, 40, 5.0, 0.7, 0.8)
+
+
 func _moverse(delta: float) -> void:
+	if _corrido != Vector3.INF:
+		if destino == _corrido and Vector2(empuje.x, empuje.z).length() > 0.5:
+			destino = global_position
+			_corrido = destino
+		else:
+			_corrido = Vector3.INF
 	var falta := destino - global_position
 	falta.y = 0.0
 	andar = Vector3.ZERO
 	if falta.length() > 0.15 and bloqueo <= 0.0:
 		# Una cadena grande pesa.
 		var rapidez := RAPIDEZ * maxf(0.5, 1.0 - 0.09 * conjuro.cadena.size())
+		if bebe > 0.0:
+			rapidez *= 1.35
 		rapidez *= [0.4, 0.7, 1.0][int(tiene("pierna_i")) + int(tiene("pierna_d"))]
 		andar = falta.normalized() * minf(rapidez, falta.length() / delta)
-	if conjuro.activo() or not sosteniendo.is_empty():
-		mirar(mira - global_position, minf(1.0, 14.0 * delta))
-	elif andar != Vector3.ZERO:
-		mirar(andar, minf(1.0, 14.0 * delta))
+	if caido <= 0.0 and electrico <= 0.0 and congelado <= 0.0:  # siempre de frente al mouse
+		mirar(mira - global_position, minf(1.0, 16.0 * delta))
+	marcha = -1.0 if andar.dot(-global_basis.z) < -0.1 else 1.0
 	var otro: Mago = Juego.actual.magos.get(_lo_lleva)
 	if sostenido and otro != null:
 		# Lo lleva el cursor del otro.
@@ -479,7 +528,7 @@ func _moverse(delta: float) -> void:
 	# Lejos del borde, para que el muro no tape el círculo.
 	var l := Juego.LADO / 2.0 - 2.6
 	global_position = Vector3(clampf(global_position.x, -l, l), global_position.y, clampf(global_position.z, -l, l))
-	if caido > 0.0:
+	if caido > 0.0 or electrico > 0.0:
 		destino = global_position
 
 
@@ -524,6 +573,8 @@ func _al_sumar(poder: int, calidad: int) -> void:
 
 func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool) -> void:
 	_apuntar()
+	if bebe > 0.0:
+		potencia *= 0.5
 	_tirados += 1
 	var hechizo := quien * 100000 + _tirados
 	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo])
@@ -545,7 +596,8 @@ func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde:
 	Juego.actual.hechizos.lanzar(self, cadena, potencia, adonde, hechizo)
 
 
-## La pifia crece con lo que tenías cargado: de un puf a quedar en pedazos.
+## La pifia crece con lo que tenías cargado: de un puf a tirarte al piso con el elemento encima,
+## a matarte, y de siete para arriba, a no dejar nada.
 func _al_pifiar(cadena: Array, motivo: String) -> void:
 	if es_mio:
 		Red.contar("pifia", [conjuro.foto(), PackedInt32Array(cadena)])
@@ -564,33 +616,27 @@ func _al_pifiar(cadena: Array, motivo: String) -> void:
 		j.efectos.apagon(mano(), cadena[0])
 		return
 	var atras := global_basis.z
+	var con: int = cadena[0]
+	j.hechizos.pifia(aqui if n >= 4 else mano(), cadena, n * (1.5 if n >= 4 else 0.7), quien)
+	if con == Poderes.TIEMPO and n < 7:
+		volverse_bebe(4.0 + 2.0 * n)
+		return
+	if not es_mio:
+		return
+	_de = 0
 	if n >= 4:
-		var queda := maxf(15.0, vida - 8.0 * n)
-		desarmar(Vector3.UP * 3.0, 5.0 + mini(n, 7))
-		j.hechizos.pifia(aqui, cadena, n * 1.5, quien)
-		await get_tree().create_timer(2.4).timeout
-		if not is_inside_tree():
+		_perder_vida(16.0 * n if n < 7 else 9999.0, atras * 8.0 + Vector3.UP * 5.0, con, 2.0 if n < 7 else 9.0)
+		if muerto:
 			return
-		rearmar()
-		if es_mio:
-			vida = queda
-		destino = global_position
-		bloqueo = 0.0
-		j.efectos.brote(Poderes.TELEQUINESIS, aqui, 24, 5.0, 0.6, 0.6)
-		return
-	j.hechizos.pifia(mano(), cadena, n * 0.7, quien)
 	empujar(atras * (5.0 + n * 2.5) + Vector3.UP * 2.0 * n)
-	caido = 0.5 * n
-	arrancar("brazo_d", atras * 3.0 + Vector3(randf_range(-4, 4), 8, randf_range(-3, 3)))
-	if n == 3:
-		arrancar("brazo_i", atras * 4.0 + Vector3(randf_range(-5, 5), 9, randf_range(-4, 4)))
-	await get_tree().create_timer(3.5).timeout
-	if muerto:
-		return
-	for b: String in ["brazo_d", "brazo_i"]:
-		if not tiene(b):
-			reponer(b)
-			j.efectos.brote(Poderes.TELEQUINESIS, partes[b].global_position, 10, 2.0, 0.4, 0.4)
+	caido = minf(2.0, 0.5 * n)
+	match con:
+		Poderes.FUEGO:
+			fuego = maxf(fuego, 1.5 + 0.7 * n)
+		Poderes.RAYO:
+			electrocutar(0.35 * n)
+		Poderes.HIELO:
+			congelado = minf(3.0, 0.5 * n)
 
 
 func _vaciar_orbes() -> void:

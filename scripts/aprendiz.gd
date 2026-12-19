@@ -34,6 +34,10 @@ func _process(delta: float) -> void:
 	super(delta)
 	if muerto or bloqueo > 0.0 or congelado > 0.0:
 		return
+	# Si de vos no quedó nada, va, te junta y te lleva al altar.
+	var otro := Juego.actual.mago
+	if otro.espera_vida and otro.nivel == Muertes.DESINTEGRADO:
+		destino = Juego.ALTAR if otro.portador == quien else otro.global_position
 	var hay := Juego.actual.dummies.any(func(d: Dummy) -> bool: return d is Enemigo and not d.muerto)
 	if not conjuro.activo():
 		_piensa -= delta

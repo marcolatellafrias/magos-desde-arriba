@@ -137,20 +137,21 @@ func correr() -> void:
 	j.mago.destino = Vector3(0, 0, 4)
 	await esperar(3.0)
 	# pifias de 1 a 5
-	for n in range(1, 6):
+	for n in [1, 2, 3, 4, 5, 7]:
 		var ps = []
+		j.mago.vida = 100.0; j.mago._a_salvo = 0.0
 		for i in n:
 			if i > 0: await hasta_pulso()
 			await figura(i % 2 * 3)
 		await esperar(0.1)
-		if n < 5: await tecla(0)
+		if n != 5: await tecla(0)
 		else: await esperar(2.5)
 		ver(c.cadena.is_empty(), "pifia de %d" % n)
 		await esperar(0.12); await foto("pifia_%d_a" % n)
 		await esperar(0.35); await foto("pifia_%d" % n)
 		var m = j.mago
-		ver([m.tiene("brazo_d"), m.tiene("brazo_i"), m.muerto] == [[true, true, false], [false, true, false], [false, false, false], [false, false, true], [false, false, true]][n - 1], "   se desarma lo que toca")
-		await esperar(4.0)
+		ver(m.tiene("brazo_d") and m.muerto == (n == 7) and (m.fuego > 0.0) == (n in [2, 3, 4, 5]), "   vida %.0f, fuego %.1f, muerto %s nivel %d" % [m.vida, m.fuego, m.muerto, m.nivel])
+		await esperar(8.0 if n == 5 else 4.5)
 		ver(not m.muerto and m.tiene("brazo_d") and m.tiene("brazo_i"), "   vuelve entero")
 	# notas mal tocadas
 	await tecla(1); await esperar(0.2); await tecla(1, false)

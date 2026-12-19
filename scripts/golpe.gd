@@ -6,6 +6,7 @@ extends RefCounted
 var cadena: Array = []  # sus eslabones
 var forma := -1  # el primero; -1 si no tiene (una pifia: todo modifica)
 var potencia := 1.0
+var fuerza := 1.0  # cuántos eslabones pesa, para las muertes y los miembros (ver Muertes)
 var _c: Array[int] = []
 
 
@@ -14,17 +15,31 @@ static func con(eslabones: Array, fuerza: float, sin_forma := false) -> Golpe:
 	g.cadena = eslabones
 	g.forma = -1 if sin_forma else int(eslabones[0])
 	g.potencia = fuerza
+	g.fuerza = eslabones.size()
 	g._c = Poderes.contar(eslabones)
 	return g
 
 
 ## `factor`: lo que vale cada eslabón según qué tan bien se tocó.
 static func de(eslabones: Array, factor: float) -> Golpe:
-	return con(eslabones, factor * eslabones.count(eslabones[0]))
+	var g := con(eslabones, factor * eslabones.count(eslabones[0]))
+	g.fuerza *= minf(1.0, factor)  # los dobles y las cadenas abiertas valen menos
+	return g
 
 
 func mod(poder: int) -> int:
 	return 0 if poder == forma else _c[poder]
+
+
+## De qué muere el que muere por este golpe.
+func muerte() -> int:
+	return cadena[0]
+
+
+## Segundos que deja electrocutado.
+func descarga() -> float:
+	var n := _c[Poderes.RAYO]
+	return 0.0 if n == 0 else minf(1.4, 0.4 + 0.15 * n)
 
 
 func tiene_mods() -> bool:

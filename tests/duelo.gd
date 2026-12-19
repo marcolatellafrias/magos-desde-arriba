@@ -35,6 +35,7 @@ func correr() -> void:
 	# el host lo mata con cuatro fuegos
 	await a_los(20.0)
 	if host:
+		j.mago.global_position = Vector3(-5, 0.1, 6); j.mago.destino = j.mago.global_position  # sin cajas en el medio
 		j.cursor_forzado = otro.global_position
 		var sigue := func(): if is_instance_valid(otro): j.cursor_forzado = otro.global_position
 		process_frame.connect(sigue)

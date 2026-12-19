@@ -11,10 +11,10 @@ const CANTIDAD := 10
 const ATAQUES := 5  # los primeros; de ahí en adelante, ayudas
 const REPUESTOS := [FUEGO, HIELO, TIEMPO, VIENTO, RAYO, VIDA, PIEDRA, PORTAL, TELEQUINESIS, ECO]  # en qué orden se reparten
 
-const TECLAS := [KEY_Q, KEY_W, KEY_E]  # los lugares de la varita
-const LETRAS := ["Q", "W", "E"]
+const TECLAS := [KEY_Q, KEY_W, KEY_E, KEY_R]  # los lugares del bastón
+const LETRAS := ["Q", "W", "E", "R"]
 const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "Portal", "Hielo", "Tiempo", "Vida"]
-const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae donde apuntás", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive"]
+const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae y electrocuta", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive"]
 const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "un doble más", "más duran", "más ancha", "más dura", "más vida"]
 const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared", "tiempo", "vida"]
 const EFECTO := ["quema", "veloz", "dobla", "salta", "pesa"]

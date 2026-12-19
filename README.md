@@ -27,8 +27,8 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 ```
 Clic derecho      caminar
 Enter             empezar o cortar las rondas de bichos
-Q W E             los tres elementos de tu varita; nadie repite los de otro
-Tab               cambiar los elementos de la varita
+Q W E R           las gemas de tu bastón, una por tecla
+Tab               inventario: elegir bastón, poner y sacar gemas
 Clic izquierdo    lanzar hacia el cursor
 F1                esconder el panel de la partida
 H                 esconder la ayuda
@@ -54,7 +54,8 @@ F V F V F V    tres bolas chicas y rápidas, una atrás de la otra
 
 ## Los elementos
 
-Elegís tres para la varita. Nadie repite los de otro.
+Cada elemento es una gema. Hay bastones de una, dos, tres y cuatro gemas.
+Hay una sola gema de cada elemento: si la tiene otro, no la podés usar.
 
 **Ataques:** se mezclan entre ellos.
 
@@ -63,7 +64,7 @@ Elegís tres para la varita. Nadie repite los de otro.
 | **Fuego** | bola que explota | quema y se contagia |
 | **Viento** | ráfaga que empuja y devuelve los tiros | más veloz, y se lleva al que toca |
 | **Telequinesis** | agarrar y revolear | dobla hacia el cursor |
-| **Rayo** | cae donde apuntás | salta a uno más |
+| **Rayo** | cae donde apuntás y electrocuta | salta a uno más |
 | **Piedra** | roca que cae | pesa, atraviesa y voltea, pero es más lenta |
 
 **Ayudas:** no se mezclan.
@@ -83,6 +84,20 @@ Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son par
 Con Enter vienen los bichos. Van por el más cercano, y más por el que está cargando un hechizo grande: cubrilo.
 El que muere queda caído hasta que lo revivan con Vida o termine la ronda.
 Si jugás solo, viene un aprendiz que carga fuego: te toca cuidarlo.
+
+## Las muertes
+
+Lo fuerte del golpe que mata decide cómo quedás, y el elemento, de qué manera.
+
+| Golpe que mata | Qué queda | Cómo revivir |
+|---|---|---|
+| 1 a 3 | el cuerpo: quemado, tieso, congelado, aplastado… | Vida |
+| 4 a 6 | en pedazos | Vida, pero cuesta el doble |
+| 7 o más | nada | un compañero te lleva al altar, al fondo de la arena |
+
+Las pifias siguen la misma cuenta: una chica te tira al piso con el elemento encima, una grande te mata.
+
+Al electrocutado le quedan chispas: el próximo golpe que recibe salta al que está al lado.
 
 ## Las etapas
 

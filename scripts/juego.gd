@@ -3,6 +3,7 @@ extends Node3D
 ## Arma el nivel, la cámara y la entrada. Todo lo demás se busca por Juego.actual.
 
 const LADO := 34.0
+const ALTAR := Vector3(0, 0, -13.0)  # donde vuelven los que quedaron en nada
 const CAMARA := Vector3(0, 17.0, 10.4)
 
 static var actual: Juego
@@ -13,7 +14,7 @@ var magos := {}  # jugador -> Mago, el mío incluido
 var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
-var panel_varita: PanelVarita
+var inventario: PanelInventario
 var bajas := {}  # jugador -> a cuántos mató
 var _ambiental: Environment
 var _sol: DirectionalLight3D
@@ -72,10 +73,10 @@ func _ready() -> void:
 	panel = PanelRed.new()
 	capa.add_child(panel)
 	panel.visible = Red.jugadores.size() < 2
-	panel_varita = PanelVarita.new()
-	capa.add_child(panel_varita)
-	# La primera vez que se abre el juego, se elige la varita.
-	panel_varita.visible = not _ya_eligio and get_tree().get_script() == null
+	inventario = PanelInventario.new()
+	capa.add_child(inventario)
+	# La primera vez que se abre el juego, se elige la gemas.
+	inventario.visible = not _ya_eligio and get_tree().get_script() == null
 	_ya_eligio = true
 	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4), Vector3(-2.2, 0.1, -7.5), Vector3(2.2, 0.1, -7.5)]:
 		var d := Dummy.new()
@@ -250,6 +251,8 @@ func pasar(que: String, d: Array) -> void:
 			efectos.explosion(d[0], cadena, potencia, d[3], d[4] == Red.yo())
 			for m: Muro in Puesto.todos("muro"):
 				m.golpear(d[0], d[3], potencia)
+			for c: Cadaver in Puesto.todos("cadaver"):
+				c.golpear(d[0], d[3], cadena.size())
 			sonidos.tocar("explosion", clampf(1.5 - potencia * 0.1, 0.5, 1.5), clampf(-16.0 + potencia * 2.2, -16.0, 2.0))
 			if Poderes.RAYO in cadena:
 				sonidos.tocar("rayo", randf_range(0.8, 1.1), -5.0)
@@ -305,6 +308,21 @@ func pasar(que: String, d: Array) -> void:
 				m.revivir(d[1])
 			else:
 				m.dar_tiempo(d[1])
+		"sin_cuerpo":
+			if magos.has(d[0]):
+				magos[d[0]].decir("No quedó cuerpo: llevalo al altar", Poderes.COLORES[Poderes.VIDA], 2)
+		"lleva":  # a quién, quién (0: se le cayó)
+			if magos.has(d[0]):
+				magos[d[0]].portador = d[1]
+				if magos.has(d[1]):
+					magos[d[1]].decir("Llevás a %s: al altar" % magos[d[0]].nombre, Poderes.COLORES[Poderes.VIDA], 2)
+					sonidos.tocar("vida", 1.3, -6.0)
+		"altar":
+			if magos.has(d[0]):
+				efectos.brote(Poderes.VIDA, ALTAR + Vector3.UP, 70, 8.0, 1.0, 1.2)
+				efectos.onda(ALTAR + Vector3.UP * 0.1, Poderes.COLORES[Poderes.VIDA], 5.0, 0.8, 1.0)
+				sonidos.tocar("vida", 0.7, 0.0)
+				magos[d[0]].revivir(Mago.VIDA_MAX * 0.5, ALTAR + Vector3(0, 0.1, 1.6))
 		"zona_lenta":
 			efectos.onda(d[0] + Vector3.UP * 0.05, Poderes.COLORES[Poderes.TIEMPO], d[1], 0.6, 0.8)
 			efectos.brote(Poderes.TIEMPO, d[0] + Vector3.UP * 0.5, 40, 7.0, 0.7, 0.9)
@@ -323,14 +341,14 @@ func pasar(que: String, d: Array) -> void:
 		"numero":
 			hud.numero(d[0], d[1])
 		"dummy_muere":
-			dummies[d[0]].morir(d[1], d[2], d[3])
+			dummies[d[0]].morir(d[1], d[2], d[3], d[4])
 		"dummy_vuelve":
 			dummies[d[0]].volver()
 		"dummy_pierde":
 			dummies[d[0]].perder(d[1], d[2], d[3])
-		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende
+		"golpea":  # a quién, daño, impulso, de quién, cuánto lo prende, elemento, fuerza, descarga
 			if magos.has(d[0]):
-				magos[d[0]].recibir(d[1], d[2], d[3], d[4])
+				magos[d[0]].recibir(d[1], d[2], d[3], d[4], d[5], d[6], d[7])
 		"nada", "agarra", "suelta":
 			var m: Mago = magos.get(d[0])
 			if m == null:
@@ -377,17 +395,18 @@ func agarre_apretado() -> bool:
 func _unhandled_input(evento: InputEvent) -> void:
 	if evento is InputEventKey and not evento.echo:
 		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
-		if lugar != -1 and not evento.pressed:
-			if lugar < Mago.varita.size():
-				mago.soltar_poder(Mago.varita[lugar])
-		elif not evento.pressed or lugar >= Mago.varita.size():
+		if lugar != -1:
+			if lugar < Mago.gemas.size() and Mago.gemas[lugar] != -1:
+				if evento.pressed:
+					mago.apretar_poder(Mago.gemas[lugar])
+				else:
+					mago.soltar_poder(Mago.gemas[lugar])
+		elif not evento.pressed:
 			return
-		elif lugar != -1:
-			mago.apretar_poder(Mago.varita[lugar])
 		elif evento.physical_keycode == KEY_ENTER:
 			oleadas.alternar()
 		elif evento.physical_keycode == KEY_TAB:
-			panel_varita.visible = not panel_varita.visible
+			inventario.visible = not inventario.visible
 		elif evento.physical_keycode == KEY_F1:
 			panel.visible = not panel.visible
 		elif evento.physical_keycode == KEY_H:
@@ -458,6 +477,7 @@ func _ambiente() -> void:
 
 
 func _nivel() -> void:
+	_altar()
 	# Piso damero, para que se lea el movimiento.
 	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
 	for x in 2:
@@ -478,6 +498,33 @@ func _nivel() -> void:
 		_tope(Vector3(0, 0, s * (LADO / 2 - 0.4)), Vector3(0, 0, -s))
 		for z: float in [-9.0, 10.0]:
 			_bloque(Vector3(s * 10.0, 1.2, z), Vector3(1.4, 2.4, 1.4), muro)
+
+
+## Dos escalones y cuatro velas. No estorba: se camina por encima.
+func _altar() -> void:
+	var piedra := Efectos.mate(Color(0.42, 0.42, 0.48), "piedra")
+	for i in 2:
+		var m := MeshInstance3D.new()
+		m.mesh = Efectos.cono(2.0 - 0.6 * i, 1.9 - 0.6 * i, 0.12)
+		m.material_override = piedra
+		m.position = ALTAR + Vector3.UP * (0.05 + 0.1 * i)
+		add_child(m)
+	for i in 4:
+		var a := TAU * (i + 0.5) / 4.0
+		var vela := MeshInstance3D.new()
+		vela.mesh = Efectos.cono(0.12, 0.09, 0.7)
+		vela.material_override = Efectos.mate(Color(0.85, 0.82, 0.7))
+		vela.position = ALTAR + Vector3(cos(a) * 1.75, 0.4, sin(a) * 1.75)
+		add_child(vela)
+		var llama := Efectos.estela(Poderes.VIDA, 0.12, 5)
+		llama.position.y = 0.45
+		vela.add_child(llama)
+	var luz := OmniLight3D.new()
+	luz.light_color = Poderes.COLORES[Poderes.VIDA]
+	luz.light_energy = 0.8
+	luz.omni_range = 4.0
+	luz.position = ALTAR + Vector3.UP * 1.5
+	add_child(luz)
 
 
 ## Pared invisible hasta arriba: nada sale volando de la arena.

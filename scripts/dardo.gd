@@ -50,14 +50,15 @@ func _physics_process(delta: float) -> void:
 		for m: Mago in Juego.actual.magos.values():
 			no.append(m.get_rid())
 	consulta.exclude = no
+	consulta.collision_mask = 1
 	var toca := get_world_3d().direct_space_state.intersect_shape(consulta, 1)
 	if toca.is_empty() and _vida > 0.0:
 		return
 	if Red.manda() and not toca.is_empty():
 		if toca[0].collider is Mago:
-			Juego.actual.hechizos.lastimar(toca[0].collider, DANO, direccion * 5.0)
+			Juego.actual.hechizos.lastimar(toca[0].collider, DANO, direccion * 5.0, Poderes.TELEQUINESIS)
 		elif toca[0].collider is Dummy:
 			(toca[0].collider as Dummy).tirador = quien
-			(toca[0].collider as Dummy).recibir(DANO * 2.0, direccion * 10.0)
+			(toca[0].collider as Dummy).recibir(DANO * 2.0, direccion * 10.0, Poderes.TELEQUINESIS, 2.0)
 	Juego.actual.efectos.brote(Poderes.TELEQUINESIS, global_position, 12, 5.0, 0.5, 0.35)
 	queue_free()

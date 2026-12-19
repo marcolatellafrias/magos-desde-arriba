@@ -62,7 +62,7 @@ func correr() -> void:
 	for n in [1, 5]:
 		a._a_salvo = 0.0
 		if a.muerto: await esperar(3.0)
-		a._morir(Vector3.UP, 4.0); await esperar(0.4)
+		a._morir(Vector3.UP); await esperar(0.4)
 		ver(a.espera_vida, "queda caído"); if n == 5: await foto("r_caido")
 		var ps := []; for i in n: ps.append(9)
 		m.mira = a.global_position; j.hechizos.lanzar(m, ps, n * 1.2, a.global_position * Vector3(1, 0, 1), 5)
@@ -79,8 +79,8 @@ func correr() -> void:
 	print("   con tiempo llegó a ", larga)
 	# caen todos
 	m._a_salvo = 0.0; a._a_salvo = 0.0
-	if not a.muerto: a._morir(Vector3.UP, 4.0)
-	m._morir(Vector3.UP, 4.0); await esperar(0.6)
+	if not a.muerto: a._morir(Vector3.UP)
+	m._morir(Vector3.UP); await esperar(0.6)
 	ver(not j.oleadas.activa and not m.muerto and j.magos.size() == 1 and not j.dummies[0].muerto, "si caen todos, se termina y vuelven los muñecos")
 	# rondas altas, a ver si aguanta
 	j.oleadas.alternar(); j.oleadas.ronda = 9; j.oleadas.calma = 0.1

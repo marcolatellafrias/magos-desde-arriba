@@ -16,6 +16,7 @@ uniform vec3 ribete : source_color;
 uniform vec3 magia : source_color = vec3(1.0);
 uniform float carga = 0.0;
 uniform float repite = 3.0;
+uniform vec4 manto = vec4(0.0);
 
 void fragment() {
 	float luz = texture(tela, UV * vec2(repite, 2.0)).r;
@@ -26,7 +27,7 @@ void fragment() {
 		c = mix(ribete * luz, ribete * 0.35, runa);
 		EMISSION = magia * runa * carga * 2.5;
 	}
-	ALBEDO = c;
+	ALBEDO = mix(c, manto.rgb, manto.a);
 	ROUGHNESS = 1.0;
 }"""
 
@@ -105,6 +106,10 @@ func reiniciar() -> void:
 ## Un golpe de aire, en metros por segundo.
 func soplar(impulso: Vector3) -> void:
 	_golpe += impulso
+
+
+func tiznar(color: Color) -> void:
+	_mat.set_shader_parameter("manto", color.srgb_to_linear())
 
 
 func encender(color: Color, cuanto: float) -> void:

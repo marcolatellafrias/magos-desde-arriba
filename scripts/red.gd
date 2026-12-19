@@ -11,7 +11,7 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.4"
+const VERSION := "0.5"
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -24,7 +24,7 @@ var activa := false
 var abierta := false  # la abrí yo
 var estado := "Jugando solo"
 var codigo := ""
-var jugadores := {}  # id -> {"nombre", "aspecto", "varita"}
+var jugadores := {}  # id -> {"nombre", "aspecto", "gemas"}
 var steam: Object = null
 var nota_steam := "Steam no está en uso"
 var _sala := 0
@@ -75,70 +75,83 @@ func se_lastiman() -> bool:
 	return fuego_amigo and activa
 
 
-# --- Las varitas: nadie repite un elemento ------------------------------------
-
-## Con cuatro magos alcanza para dos elementos cada uno; con menos, para tres.
-func lugares() -> int:
-	return 2 if jugadores.size() > 3 else 3
-
+# --- El equipo: hay una sola gema de cada elemento ------------------------------
 
 ## Quién tiene ese elemento (0 = nadie más que yo).
 func duenio(poder: int) -> int:
 	for id: int in jugadores:
-		if id != yo() and poder in jugadores[id].varita:
+		if id != yo() and poder in jugadores[id].gemas:
 			return id
 	return 0
 
 
-func elegir(varita: Array) -> void:
+func elegir(gemas: Array, baston: int) -> void:
 	if manda():
-		_quiere(yo(), varita)
+		_quiere(yo(), gemas, baston)
 	else:
-		_pedir_varita.rpc_id(1, varita)
+		_pedir_equipo.rpc_id(1, gemas, baston)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _pedir_varita(varita: Array) -> void:
+func _pedir_equipo(gemas: Array, baston: int) -> void:
 	if abierta:
-		_quiere(multiplayer.get_remote_sender_id(), varita)
+		_quiere(multiplayer.get_remote_sender_id(), gemas, baston)
 
 
-func _quiere(id: int, varita: Array) -> void:
+func _quiere(id: int, gemas: Array, baston: int) -> void:
 	if not jugadores.has(id):
 		return
-	var libre := varita.all(func(p: int) -> bool:
-		return jugadores.keys().all(func(otro: int) -> bool: return otro == id or not p in jugadores[otro].varita))
+	var libre := gemas.all(func(p: int) -> bool:
+		return p == -1 or jugadores.keys().all(func(otro: int) -> bool: return otro == id or not p in jugadores[otro].gemas))
 	if libre:
-		jugadores[id].varita = varita
-	_repartir()
+		jugadores[id].gemas = gemas
+		jugadores[id].baston = clampi(baston, 0, Baston.LISTA.size() - 1)
+	_repartir(false)
 	if activa:
-		_varitas.rpc(jugadores)
+		_equipos.rpc(jugadores)
 	else:
-		_varitas(jugadores)
+		_equipos(jugadores)
 
 
-## El primero que llegó se queda con lo suyo; a los demás se les cambia lo repetido por algo libre.
-func _repartir() -> void:
-	var usados := []
+## El primero que llegó se queda con lo suyo. A los demás, lo repetido se les saca o se les cambia
+## por algo libre (`cambiar`, al entrar a una partida).
+func _repartir(cambiar: bool) -> void:
+	var usadas := []
+	var faltan := []
 	for id: int in jugadores:
-		var queda := []
-		for p: int in jugadores[id].varita:
-			if p >= 0 and p < Poderes.CANTIDAD and not p in usados and queda.size() < lugares():
-				queda.append(p)
-				usados.append(p)
-		jugadores[id].varita = queda
-	for id: int in jugadores:
+		var quedan := []
+		for p: int in jugadores[id].gemas.slice(0, Baston.entran(jugadores[id].baston)):
+			if p < 0 or p >= Poderes.CANTIDAD:
+				p = -1
+			elif p in usadas:
+				faltan.append([id, quedan.size()])
+				p = -1
+			else:
+				usadas.append(p)
+			quedan.append(p)
+		while quedan.size() < Baston.entran(jugadores[id].baston):
+			quedan.append(-1)
+		jugadores[id].gemas = quedan
+	if not cambiar:
+		return
+	for f: Array in faltan:
 		for p: int in Poderes.REPUESTOS:
-			if jugadores[id].varita.size() < lugares() and not p in usados:
-				jugadores[id].varita.append(p)
-				usados.append(p)
+			if not p in usadas:
+				jugadores[f[0]].gemas[f[1]] = p
+				usadas.append(p)
+				break
 
 
 @rpc("authority", "call_local", "reliable")
-func _varitas(quienes: Dictionary) -> void:
+func _equipos(quienes: Dictionary) -> void:
 	jugadores = quienes
-	Mago.varita.assign(jugadores[yo()].varita)
+	_lo_mio()
 	cambio.emit()
+
+
+func _lo_mio() -> void:
+	Mago.gemas.assign(jugadores[yo()].gemas)
+	Mago.baston = jugadores[yo()].baston
 
 
 func nuevo_id() -> int:
@@ -147,7 +160,7 @@ func nuevo_id() -> int:
 
 
 func _solo() -> void:
-	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "varita": Mago.varita.duplicate()}}
+	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "gemas": Mago.gemas.duplicate(), "baston": Mago.baston}}
 
 
 func _mi_nombre() -> String:
@@ -250,11 +263,11 @@ func _contar() -> void:
 # --- Entradas y salidas ------------------------------------------------------
 
 func _al_conectar() -> void:
-	_hola.rpc_id(1, VERSION, _mi_nombre(), Mago.varita)
+	_hola.rpc_id(1, VERSION, _mi_nombre(), Mago.gemas, Mago.baston)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hola(version: String, nombre := "", varita := []) -> void:
+func _hola(version: String, nombre := "", gemas := [], baston := 2) -> void:
 	if not abierta:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -265,8 +278,8 @@ func _hola(version: String, nombre := "", varita := []) -> void:
 	var aspecto := 0
 	while aspecto in usados:
 		aspecto += 1
-	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "varita": varita}
-	_repartir()
+	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, 0, Baston.LISTA.size() - 1)}
+	_repartir(true)
 	_arrancar.rpc(jugadores)
 	_contar()
 
@@ -280,7 +293,7 @@ func _rechazo(motivo: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func _arrancar(quienes: Dictionary) -> void:
 	jugadores = quienes
-	Mago.varita.assign(jugadores[yo()].varita)
+	_lo_mio()
 	_contar()
 	_recargar()
 
@@ -295,7 +308,6 @@ func _al_irse(id: int) -> void:
 	if not abierta or not jugadores.has(id):
 		return
 	_se_fue.rpc(id)
-	_quiere(1, jugadores[1].varita)  # con uno menos puede entrar otro elemento
 
 
 @rpc("authority", "call_local", "reliable")

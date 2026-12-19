@@ -20,8 +20,8 @@ Para jugar juntos
 Controles
   Clic derecho      caminar
   Enter             empezar o cortar las rondas de bichos
-Q W E             los tres elementos de tu varita; nadie repite los de otro
-Tab               cambiar los elementos de la varita
+  Q W E R           las gemas de tu bastón, una por tecla (hay una sola de cada elemento)
+  Tab               inventario: elegir bastón, poner y sacar gemas
   Clic izquierdo    lanzar hacia el cursor
   F1                esconder el panel de la partida
   H                 esconder la ayuda
@@ -44,7 +44,7 @@ Los ataques (se mezclan entre ellos; primero, después)
   Fuego         bola que explota                        quema y se contagia
   Viento        ráfaga que empuja y devuelve los tiros  más veloz, y se lleva al que toca
   Telequinesis  agarrar y revolear                      dobla hacia el cursor
-  Rayo          cae donde apuntás                       salta a uno más
+  Rayo          cae donde apuntás y electrocuta         salta a uno más
   Piedra        roca que cae                            pesa, atraviesa y voltea, pero es más lenta
 
 Las ayudas (no se mezclan; qué hace, encadenar más)
@@ -62,6 +62,14 @@ Las rondas
   Ogro: lento, pesado, te revolea y rompe paredes.
   El que muere queda caído hasta que lo revivan con Vida o termine la ronda.
   Si jugás solo, viene un aprendiz que carga fuego: te toca cuidarlo.
+
+Las muertes
+  Lo fuerte del golpe que mata decide cómo quedás, y el elemento, de qué manera.
+    1 a 3    queda el cuerpo         te reviven con Vida
+    4 a 6    quedás en pedazos       Vida, pero cuesta el doble
+    7 o más  no queda nada           un compañero te lleva al altar, al fondo de la arena
+  Las pifias siguen la misma cuenta: una chica te tira al piso, una grande te mata.
+  Al electrocutado le quedan chispas: el próximo golpe que recibe salta al que está al lado.
 
 Etapas
   Con cada cadena el mago se transforma: a la tercera flota, a la cuarta se desata y a la quinta asciende.

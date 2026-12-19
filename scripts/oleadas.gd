@@ -67,6 +67,25 @@ func _levantar_caidos(con: float) -> void:
 			m.revivir(Mago.VIDA_MAX * con)
 
 
+## De un desintegrado sólo queda el alma: hay que pasar a juntarla y llevarla al altar.
+func _al_altar() -> void:
+	var magos := Juego.actual.magos
+	for m: Mago in magos.values():
+		if not m.espera_vida or m.nivel != Muertes.DESINTEGRADO:
+			continue
+		var lleva := m.magos_portador()
+		if lleva != null and not lleva.muerto:
+			if (lleva.global_position - Juego.ALTAR).length() < 2.3:
+				Red.mundo("altar", [m.quien])
+			continue
+		if m.portador != 0:
+			Red.mundo("lleva", [m.quien, 0])
+		for otro: Mago in magos.values():
+			if not otro.muerto and (otro.global_position - m.global_position).length() < 1.4:
+				Red.mundo("lleva", [m.quien, otro.quien])
+				break
+
+
 func _armar() -> void:
 	var magos := Juego.actual.magos.size()
 	var plata := int((3 + 3 * ronda) * (0.6 + 0.4 * magos))
@@ -85,6 +104,7 @@ func _physics_process(delta: float) -> void:
 	if not activa or not Red.manda():
 		return
 	var j := Juego.actual
+	_al_altar()
 	if j.magos.values().all(func(m: Mago) -> bool: return m.espera_vida):
 		Red.mundo("se_termina", ["Cayeron todos en la ronda %d" % ronda])
 		return

@@ -30,7 +30,7 @@ func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: 
 	var dir := _plano(mira - mago.global_position, -mago.global_basis.z)
 	if not Poderes.es_ayuda(forma) and forma != Poderes.TELEQUINESIS:
 		# La patada: cuanto más grande, más te tira.
-		mago.empujar(-dir * minf(13.0, 1.0 + 1.35 * potencia) + Vector3.UP * clampf(potencia - 4.0, 0.0, 10.0) * 0.6)
+		mago.empujar(-dir * minf(17.0, 1.0 + 1.35 * potencia) + Vector3.UP * clampf(potencia - 4.0, 0.0, 10.0) * 0.6)
 		Juego.actual.efectos.brote(forma, mago.mano(), 6 + int(minf(potencia, 25.0) * 2), 4.0 + minf(potencia, 15.0), 0.5 + minf(potencia, 15.0) * 0.07, 0.35, dir)
 	mago.sacudir(0.12 + minf(potencia, 12.0) * 0.05)
 	mago.sonar("lanzar", clampf(1.3 - potencia * 0.06, 0.55, 1.3), -8.0 + minf(potencia, 8.0))
@@ -104,6 +104,10 @@ func _rafaga(quien: int, origen: Vector3, dir: Vector3, mira: Vector3, g: Golpe)
 	var alcance := minf(20.0, 7.5 + g.potencia * 0.9)
 	Juego.actual.sonidos.tocar("viento", clampf(1.2 - g.potencia * 0.05, 0.6, 1.2), -5.0)
 	Juego.actual.efectos.rafaga(origen, dir, alcance, g.potencia)
+	for c: Cadaver in Puesto.todos("cadaver"):
+		var hacia := (c.donde() - origen) * Vector3(1, 0, 1)
+		if hacia.length() < alcance and hacia.normalized().dot(dir) > 0.75:
+			c.golpear(c.donde(), 1.0, minf(6.0, g.potencia), dir)
 	for p in Poderes.ATAQUES:
 		if g.mod(p) > 0:
 			Juego.actual.efectos.brote(p, origen + dir * 1.2, mini(50, 10 + g.mod(p) * 6), alcance * 1.6, 0.6, 0.7, dir)
@@ -254,8 +258,10 @@ func _frenar(mago: Mago, potencia: float, mira: Vector3) -> void:
 func _dar_vida(mago: Mago, potencia: float, mira: Vector3) -> void:
 	var cuanto := 18.0 * potencia
 	var caido := _aliado(mago, mira, true)
-	if caido != mago:
-		Red.mundo("revive", [caido.quien, cuanto])
+	if caido != mago and caido.nivel == Muertes.DESINTEGRADO:
+		Red.mundo("sin_cuerpo", [mago.quien])
+	elif caido != mago:  # en pedazos, cuesta el doble
+		Red.mundo("revive", [caido.quien, cuanto * (0.5 if caido.nivel == Muertes.DESMEMBRADO else 1.0)])
 	else:
 		Red.mundo("cura", [_aliado(mago, mira, false).quien, cuanto])
 
@@ -411,25 +417,28 @@ func impacto(donde: Vector3, g: Golpe, quien: int, hechizo := 0, dir := Vector3.
 		var sale := _plano(fuera, dir if dir != Vector3.ZERO else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU))
 		# El viento se lo lleva para donde iba el hechizo.
 		var lleva := (sale + dir * 2.0).normalized()
-		tocar(n, g, dano * fuerza, (sale * (3.0 + 1.7 * g.potencia) + Vector3.UP * (2.0 + minf(14.0, 0.8 * g.potencia))) * fuerza, quien, lleva)
+		tocar(n, g, dano * fuerza, (sale * (3.0 + 1.7 * g.potencia) + Vector3.UP * (2.0 + minf(14.0, 0.8 * g.potencia))) * fuerza, quien, lleva, g.fuerza * (1.0 if fuera.length() < radio * 0.55 else 0.6))
 	_saltar(donde + Vector3.UP * 0.6, null, g, quien)
 
 
 ## Lo que los modificadores le hacen al que tocan, venga de donde venga. `hacia`: para dónde lo
 ## lleva el viento.
-func tocar(n: Node3D, g: Golpe, dano: float, impulso: Vector3, quien: int, hacia := Vector3.ZERO) -> void:
+func tocar(n: Node3D, g: Golpe, dano: float, impulso: Vector3, quien: int, hacia := Vector3.ZERO, fuerza := -1.0) -> void:
+	if fuerza < 0.0:
+		fuerza = g.fuerza
 	var v := g.mod(Poderes.VIENTO)
 	impulso += hacia * 5.0 * v + Vector3.UP * minf(7.0, 1.2 * v)
 	impulso = (impulso * (1.0 + 0.25 * g.mod(Poderes.PIEDRA))).limit_length(60.0)
 	if n is Dummy:
 		var d := n as Dummy
 		d.tirador = quien
-		d.recibir(dano, impulso)
+		d.recibir(dano, impulso, g.muerte(), fuerza)
 		d.quemar(g.quema())
+		d.electrocutar(g.descarga())
 		if g.mod(Poderes.PIEDRA) > 0:
 			d.caido = maxf(d.caido, minf(3.0, 0.5 + 0.35 * g.mod(Poderes.PIEDRA)) / d.peso)
 	elif n is Mago:
-		pegar(n as Mago, dano, impulso, quien, g.quema())
+		pegar(n as Mago, dano, impulso, quien, g.quema(), g.muerte(), fuerza, g.descarga())
 	elif n is Objeto:
 		var o := n as Objeto
 		o.sleeping = false
@@ -439,15 +448,15 @@ func tocar(n: Node3D, g: Golpe, dano: float, impulso: Vector3, quien: int, hacia
 
 
 ## Fuego amigo: lo decide el que manda, y el golpeado se lo aplica en su máquina.
-func pegar(m: Mago, dano: float, impulso: Vector3, quien: int, quema := 0.0) -> void:
+func pegar(m: Mago, dano: float, impulso: Vector3, quien: int, quema := 0.0, con := -1, fuerza := 1.0, descarga := 0.0) -> void:
 	if Red.manda() and Red.se_lastiman() and not m.muerto:
-		Red.mundo("golpea", [m.quien, dano * DANO_A_MAGOS, impulso, quien, quema])
+		Red.mundo("golpea", [m.quien, dano * DANO_A_MAGOS, impulso, quien, quema, con, fuerza, descarga])
 
 
 ## Lo que le hace un bicho.
-func lastimar(m: Mago, dano: float, impulso: Vector3) -> void:
+func lastimar(m: Mago, dano: float, impulso: Vector3, con := -1, fuerza := 1.0) -> void:
 	if Red.manda() and not m.muerto:
-		Red.mundo("golpea", [m.quien, dano, impulso, 0, 0.0])
+		Red.mundo("golpea", [m.quien, dano, impulso, 0, 0.0, con, fuerza, 0.0])
 
 
 ## El rayo salta de uno a otro, y lleva los demás modificadores. Vuelve a pasar por el mismo si
@@ -469,7 +478,7 @@ func _saltar(desde: Vector3, ultimo: Node3D, g: Golpe, quien: int) -> void:
 		veces[anterior] = veces.get(anterior, 0) + 1
 		var hasta := mejor.global_position + Vector3.UP
 		Red.mundo("rayo", [desde, hasta])
-		tocar(mejor, g, 9.0 + 3.0 * g.potencia, Vector3.UP * 2.0, quien, _plano(hasta - desde, Vector3.ZERO))
+		tocar(mejor, g, 9.0 + 3.0 * g.potencia, Vector3.UP * 2.0, quien, _plano(hasta - desde, Vector3.ZERO), g.fuerza * 0.5)
 		desde = hasta
 		await get_tree().create_timer(0.08).timeout
 

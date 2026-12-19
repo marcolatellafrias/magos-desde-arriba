@@ -41,6 +41,7 @@ var _flexiona := 0.0
 var _dobla := Vector2.ZERO  # cuánto se van para atrás el gorro y la barba
 var _dobla_v := Vector2.ZERO
 var ascenso := Ascenso.new()
+var _baston := Baston.new()
 var _motas: CPUParticles3D
 var _piedritas: Array[MeshInstance3D] = []
 var _color := Color.WHITE
@@ -155,6 +156,9 @@ func _armar_brazo(s: float) -> void:
 	_pieza(codo, [[-0.27, 0.04, 0.04, 0.0, PIEL], [0.0, 0.045, 0.045, 0.0, PIEL]], 5)
 	_pieza(codo, [[-0.4, 0.025, 0.04, -0.01, PIEL], [-0.33, 0.045, 0.06, 0.0, PIEL], [-0.26, 0.035, 0.04, 0.0, PIEL]], 5)
 	_codos.append(codo)
+	if s > 0.0:
+		_baston.position = Vector3(0.05, -0.34, -0.03)
+		codo.add_child(_baston)
 
 
 func _armar_pierna(s: float) -> void:
@@ -282,22 +286,40 @@ func patear(fuerza: float) -> void:
 	soplar(global_basis.z * minf(9.0, 2.0 + fuerza) + Vector3.UP * 1.5)
 
 
-func desarmar(impulso: Vector3, dispersion: float) -> void:
-	super(impulso, dispersion)
+func tiznar(color: Color) -> void:
+	for t in telas:
+		t.tiznar(color)
+
+
+## Se pone las gemas que eligió.
+func equipar(cual: int, gemas: Array) -> void:
+	_baston.armar(cual, gemas)
+	_cubierto = false  # las mallas nuevas no tienen la capa
+
+
+func _apagar() -> void:
+	global_position.y += altura
 	altura = 0.0
 	_cae = 0.0
 	_cruce = 0.0
 	cadenas = 0
 	_motas.emitting = false
+	for t in telas:
+		t.encender(_color, 0.0)
+		t.visible = nivel != Muertes.DESINTEGRADO
+
+
+func desarmar(impulso: Vector3, dispersion: float) -> void:
+	super(impulso, dispersion)
 	for t in telas:  # la ropa queda vacía y cae sola
 		t.suelta = true
 		t.soplar(impulso * 0.8 + Vector3.UP * 3.0)
-		t.encender(_color, 0.0)
 
 
 func rearmar() -> void:
 	super()
 	for t in telas:
+		t.visible = true
 		t.reiniciar()
 
 
@@ -412,3 +434,6 @@ func _animar(delta: float) -> void:
 		_gorro[i].rotation = Vector3(quiebre + _dobla.y * 0.7, 0, -_dobla.x * 0.7 + quiebre * 0.4)
 	for i in _barba.size():
 		_barba[i].rotation = Vector3(-0.1 + maxf(-0.1, -_dobla.y) * 0.6 + agita * 1.6, 0, _dobla.x * 0.5)
+	# El bastón va siempre parado, y apunta un poco cuando estira los brazos.
+	_baston.global_basis = modelo.global_basis * Basis(Vector3.RIGHT, -0.12 - 0.5 * clampf(pose, 0.0, 1.2))
+	_temblar()

@@ -93,7 +93,7 @@ func _blanco() -> Mago:
 func _decidir(delta: float) -> void:
 	andar = Vector3.ZERO
 	var ritmo := _ritmo()
-	if sostenido or caido > 0.0 or congelado > 0.0:
+	if sostenido or caido > 0.0 or congelado > 0.0 or _tambaleo > 0.5:
 		_prepara = 0.0
 		return
 	_enfria -= delta * ritmo
@@ -176,4 +176,4 @@ func _pegar() -> void:
 		if m.muerto or m.altura > 2.5 or fuera.length() > (2.2 if tipo == OGRO else 1.8):
 			continue
 		var empuja := dir * 15.0 + Vector3.UP * 6.0 if tipo == OGRO else dir * 5.0
-		Juego.actual.hechizos.lastimar(m, dano, empuja)
+		Juego.actual.hechizos.lastimar(m, dano, empuja, Poderes.PIEDRA if tipo == OGRO else -1, 3.0 if tipo == OGRO else 1.0)

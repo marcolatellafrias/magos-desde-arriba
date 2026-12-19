@@ -130,7 +130,7 @@ func correr() -> void:
 			var a := Time.get_ticks_usec(); await process_frame; peor = maxf(peor, (Time.get_ticks_usec() - a) / 1000.0)
 			for o in puestos("orbe"): total[o.get_instance_id()] = true
 		ver(peor < 150.0 and total.size() <= 100, "60 eslabones de %s con cuatro dobles: %d bolas, peor cuadro %.0f ms" % [caso, total.size(), peor])
-	j.panel_varita.visible = true; await foto("m_varita"); j.panel_varita.visible = false
+	j.inventario.visible = true; await foto("m_varita"); j.inventario.visible = false
 	await limpio()
 	for q in [F, F, V, F, R]: await figura(q); await hasta_pulso()
 	await foto("m_barra"); await clic(); await esperar(1.0)

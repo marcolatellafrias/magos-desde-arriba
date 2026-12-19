@@ -68,6 +68,10 @@ func _physics_process(delta: float) -> void:
 				_trazo = sale
 		if _trazo.distance_to(global_position) > 2.0:
 			_trazar()
+		for c: Cadaver in Puesto.todos("cadaver"):  # a una estatua de hielo le pega
+			if c.con == Poderes.HIELO and Vector2(c.donde().x - global_position.x, c.donde().z - global_position.z).length() < 0.7:
+				_llegar()
+				return
 		if _choca():
 			_llegar()
 			return
@@ -92,6 +96,7 @@ func _choca() -> bool:
 		if m.quien == quien or not Red.se_lastiman():
 			no.append(m.get_rid())
 	consulta.exclude = no
+	consulta.collision_mask = 1
 	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(consulta, 6):
 		if _quedan <= 0 or not (r.collider is Cuerpo or r.collider is Objeto):
 			return true
