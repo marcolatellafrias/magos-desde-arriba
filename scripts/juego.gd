@@ -660,7 +660,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_L:
 			Mochila.sin_tope = not Mochila.sin_tope
 			mago.ajustar()
-			hud.decir("Cadenas sin tope, para probar" if Mochila.sin_tope else "Cadenas según tu equipo: %d" % Mochila.lugares(), Color.WHITE)
+			hud.decir("Maná infinito, para probar" if Mochila.sin_tope else "Maná según tu equipo: %d" % Mochila.mana(), Color.WHITE)
 		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
 			mago.circulo.visible = not mago.circulo.visible
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)

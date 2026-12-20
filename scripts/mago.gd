@@ -100,7 +100,10 @@ func _ready() -> void:
 		sonar("chof", 0.7, -4.0)
 		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
 	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
-	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("No entran más: ¡lanzá!", Color.YELLOW))
+	conjuro.seco.connect(func() -> void:
+		sonar("puf", 1.5, -10.0)
+		Juego.actual.hud.sin_mana())
+	conjuro.apagado.connect(func() -> void: Juego.actual.hud.sin_mana())
 
 
 func _equipar() -> void:
@@ -112,10 +115,11 @@ func _equipar() -> void:
 	ajustar()
 
 
-## Cuántas cadenas entran y a qué ritmo van, según lo que lleva y si le dieron tiempo.
+## Cuánto maná tiene y a qué ritmo van los aros, según lo que lleva y si le dieron tiempo.
 func ajustar() -> void:
 	if _soy_yo():
-		conjuro.limite = 0 if Mochila.sin_tope else Mochila.lugares()
+		conjuro.limite = 0 if Mochila.sin_tope else Mochila.mana()
+		conjuro.vuelve = Mochila.factor("mana_rapido")
 	if es_mio:
 		conjuro.demorar((LENTO if tiempo_extra > 0.0 else 1.0) * (Mochila.ritmo() if _soy_yo() else 1.0))
 
@@ -166,6 +170,8 @@ func pocima(tipo: String, cuanto: float) -> void:
 			furia = maxf(furia, cuanto)
 		"calma":
 			dar_tiempo(cuanto)
+		"mana":
+			conjuro.cargar(cuanto)
 
 
 ## Le saca el corcho y la revolea: cae donde apunta el cursor, hasta donde le da el brazo.
@@ -194,7 +200,7 @@ func tomar(g: Dictionary) -> void:
 	var item: Dictionary = g.item
 	var cuanto: int = Items.de(item).valores[item.q - 1]
 	match item.t:
-		"curar", "prisa", "fuerza", "calma":
+		"curar", "prisa", "fuerza", "calma", "mana":
 			pocima(item.t, cuanto)
 		"bomba":
 			tirar_frasco(g, Juego.actual.cursor())
@@ -367,6 +373,7 @@ func volver(lugar: Vector3, con := VIDA_MAX) -> void:
 	global_position = lugar
 	_copia = Copia.new()
 	rearmar()
+	conjuro.cargar(conjuro.limite)
 	vida = con
 	destino = lugar
 	bloqueo = 0.0

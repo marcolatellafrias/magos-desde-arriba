@@ -3,11 +3,13 @@ extends Control
 ## Abajo, los poderes con su tecla y su figura rítmica, y la cadena que vas armando. El ritmo no
 ## está acá: lo dibuja Circulo, en el piso.
 
+const AZUL := Color(0.3, 0.6, 1.0)  # el maná
 const ROJO := Color(1, 0.35, 0.3)
 const AMARILLO := Color(1, 0.85, 0.35)
 
 var ayuda := true
 var _textos: Array[Dictionary] = []
+var _seco := 0.0  # recién quiso castear sin maná
 var _numeros: Array[Dictionary] = []
 var _golpe_tecla: Array[float] = []
 var _encandila := 0.0
@@ -50,6 +52,7 @@ func _process(delta: float) -> void:
 	for i in Poderes.CANTIDAD:
 		_golpe_tecla[i] = maxf(0.0, _golpe_tecla[i] - delta * 5.0)
 	_cierre = maxf(0.0, _cierre - delta * 3.0)
+	_seco = maxf(0.0, _seco - delta)
 	_fogonazo.a = maxf(0.0, _fogonazo.a - delta * 1.6)
 	queue_redraw()
 
@@ -115,7 +118,8 @@ func _draw() -> void:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
 			"Q W E R: tus elementos. Tab: cambiarlos. Esc: menú y jugar con amigos",
-			"I: inventario   ·   1 a 6: pociones (toque: tomar; mantener: apuntar y tirar)   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
+			"Castear gasta maná (los círculos azules); se llena solo cuando dejás de castear",
+			"I: inventario   ·   1 a 7: pociones (toque: tomar; mantener: apuntar y tirar)   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
@@ -252,7 +256,7 @@ func _poderes(c: Conjuro) -> void:
 			_texto(vacia.position + Vector2(12, 33), Poderes.LETRAS[i], 28, Color(1, 1, 1, 0.3))
 			_texto(vacia.position + Vector2(46, 30), "vacío (Tab)", 16, Color(1, 1, 1, 0.4))
 			continue
-		var va := c.figura != -1 or Poderes.se_mezcla(c.cadena, p)
+		var va := c.figura != -1 or (Poderes.se_mezcla(c.cadena, p) and (c.rayo > 0.0 or not c.completo()))
 		var g := _golpe_tecla[p]
 		var color: Color = Poderes.COLORES[p] if va else Color(0.35, 0.35, 0.4)
 		var caja := Rect2(x0 + i * ancho + 4, y - g * 12, ancho - 8, 78).grow(g * 5)
@@ -274,7 +278,7 @@ func _poderes(c: Conjuro) -> void:
 			largo = maxf(largo, n[0])
 		escribir(self, caja.position + Vector2(ancho - 24 - largo * 26.0, 24), notas, toca)
 		_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
-	_lugares(c, Vector2(medio, y - 19))
+	_mana(c, Vector2(medio, y - 19))
 	if c.rayo > 0.0:
 		_frase(c, Vector2(medio, y - 66))
 	else:
@@ -284,19 +288,30 @@ func _poderes(c: Conjuro) -> void:
 		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
 
 
-## Cuántas cadenas entran: un hueco por lugar, que se llena con el color de cada una.
-func _lugares(c: Conjuro, centro: Vector2) -> void:
+## Quiso castear y no le alcanza.
+func sin_mana() -> void:
+	if _seco <= 0.0:
+		decir("Sin maná", AZUL)
+	_seco = 0.5
+
+
+## El maná: un círculo por punto. Cada eslabón gasta uno; el que se está llenando se ve a medias.
+func _mana(c: Conjuro, centro: Vector2) -> void:
 	if c.limite == 0:
 		return
-	const PASO := 22.0
-	var n := maxi(c.limite, c.cadena.size())
-	var llena := c.completo()
+	const PASO := 24.0
+	var n := c.limite
+	var borde := Color(1, 1, 1, 0.45).lerp(ROJO, clampf(_seco * 2.0, 0.0, 1.0))
 	for i in n:
 		var p := centro + Vector2((i - (n - 1) / 2.0) * PASO, 0)
-		draw_circle(p, 8.0, Color(0.05, 0.05, 0.09, 0.85))
-		if i < c.cadena.size():
-			draw_circle(p, 6.5, Poderes.COLORES[c.cadena[i]])
-		draw_arc(p, 8.0, 0, TAU, 20, AMARILLO if llena else Color(1, 1, 1, 0.45), 1.5, true)
+		var lleno := clampf(c.mana - i, 0.0, 1.0)
+		draw_circle(p, 9.0, Color(0.05, 0.05, 0.09, 0.85))
+		if lleno > 0.999:
+			draw_circle(p, 7.0, AZUL)
+			draw_circle(p + Vector2(-2, -2.5), 2.0, Color(1, 1, 1, 0.55))
+		elif lleno > 0.02:
+			draw_circle(p, 7.0 * sqrt(lleno), Color(AZUL, 0.45))
+		draw_arc(p, 9.0, 0, TAU, 24, borde, 1.5, true)
 	if Mochila.puesto.baston.is_empty():
 		_texto(centro + Vector2(n * PASO / 2.0 + 10.0, 5), "sin bastón: más rápido", 14, Color(1, 0.6, 0.35))
 

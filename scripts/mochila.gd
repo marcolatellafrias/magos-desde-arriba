@@ -4,14 +4,14 @@ class_name Mochila
 
 const COLUMNAS := 6
 const FILAS := 7
-const LUGARES := 3  # de cadena, sin nada puesto
+const MANA := 3  # sin nada puesto
 const SIN_BASTON := 1.0 / 1.3  # los aros van más rápido
 
 static var puesto := {"baston": {"t": "baston1", "n": 1}, "cabeza": {"t": "sombrero0", "n": 1}, "tunica": {"t": "tunica0", "n": 1}, "botas": {"t": "botas0", "n": 1}, "anillo": {}, "collar": {}}
 ## Cada cosa guardada: {"item", "x", "y"}. Arranca con algo para probar las dos estaciones.
 static var guardado: Array[Dictionary] = []
 static var _empezo := false
-static var sin_tope := false  # para probar: cadenas sin límite
+static var sin_tope := false  # para probar: maná infinito
 
 
 ## Cada vez que se arma la arena.
@@ -23,7 +23,7 @@ static func empezar(prueba: bool) -> void:
 		return
 	_empezo = true
 	sin_tope = prueba
-	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 3, 2), Items.nuevo("fuerza", 2, 2), Items.nuevo("calma", 2, 2), Items.nuevo("revivir", 1, 2), Items.nuevo("bomba", 2, 2), Items.nuevo("tiara")]:
+	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 3, 2), Items.nuevo("fuerza", 2, 2), Items.nuevo("calma", 2, 2), Items.nuevo("revivir", 1, 2), Items.nuevo("bomba", 2, 2), Items.nuevo("mana", 2, 2), Items.nuevo("tiara")]:
 		agregar(i)
 
 
@@ -146,12 +146,12 @@ static func avisar() -> void:
 	Red.elegir(Mago.gemas.duplicate(), -1 if puesto.baston.is_empty() else Items.de(puesto.baston).cual, ropa())
 
 
-## Cuántas cadenas entran en un hechizo.
-static func lugares() -> int:
-	var n := LUGARES
+## Cuánto maná entra.
+static func mana() -> int:
+	var n := MANA
 	for i: Dictionary in puesto.values():
 		if not i.is_empty():
-			n += Items.de(i).get("lugares", 0)
+			n += Items.de(i).get("mana", 0)
 	return n
 
 

@@ -1,6 +1,6 @@
 class_name Baston
 extends Node3D
-## El bastón que lleva el mago. Lo que da está en Items (lugares de cadena); acá, cómo se ve.
+## El bastón que lleva el mago. Lo que da está en Items (maná); acá, cómo se ve.
 
 const LISTA := [
 	{"nombre": "Ramita", "madera": Color(0.5, 0.38, 0.24)},

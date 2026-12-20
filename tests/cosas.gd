@@ -83,10 +83,6 @@ func correr() -> void:
 	var sobre: Vector3 = tir.global_position; j.hechizos._agarrar(1, sobre, load("res://scripts/golpe.gd").con([2], 1.0)); await esperar(1.0)
 	ver(M.puesto.baston.get("t") == "baston3" and j.tirados.is_empty() and m.conjuro.limite == 8 and is_equal_approx(m.conjuro.lento, 1.0), "la telequinesis me lo trae y lo agarro")
 	m.vida = 100.0; m.caido = 0.0; m.empuje = Vector3.ZERO; m._a_salvo = 0.0; m.recibir(5.0, Vector3(5, 1, 0), 0, 0.0, 0, 1.0, 0.0); ver(not M.puesto.baston.is_empty(), "uno flojo, no"); await esperar(0.5)
-	# el tope: con fuego mantenido y lleno, sigue prendido
-	var cj = m.conjuro; cj.cortar(); cj.limite = 3; cj.elegidas[0] = 1; cj.presionar(0); cj.tiempo = cj.periodo(); cj.soltar(0); ver(cj.modo == 1 and cj.cadena.size() == 1, "anillo prendido")
-	for i in 5: cj.tiempo = cj.periodo(); cj.presionar(0); cj.soltar(0)
-	ver(cj.cadena == [0, 0, 0], "lleno, se sostiene sin crecer: %s" % [cj.cadena]); await esperar(0.1); await foto("c_lugares"); cj.cortar(); m._vaciar_orbes(); m.ajustar()
 	await raton(lugar("baston")); await esperar(0.2); await foto("c_puesto")
 	m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; await esperar(0.5)
 	# tirar y juntar

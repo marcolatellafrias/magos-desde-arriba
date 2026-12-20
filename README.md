@@ -30,19 +30,23 @@ Enter             empezar o cortar las rondas de bichos
 Q W E R           tus elementos, uno por tecla
 Tab               cambiar tus elementos
 I                 inventario: lo puesto y la mochila
-1 a 6             pociones: un toque la toma; manteniendo apuntás, y al soltar vuela
+1 a 7             pociones: un toque la toma; manteniendo apuntás, y al soltar vuela
 Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
 Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
 H                 esconder la ayuda
 T                 con o sin círculo en el piso
-L                 para probar: cadenas sin tope
+L                 para probar: maná infinito
 ```
 
 ## Cómo se conjura
 
 Cada poder tiene su ritmo, dibujado en su tarjeta: punto es tocar, barra es mantener y soltar.
 Apretá cuando la línea entra en la franja de runas alrededor del mago.
+Castear gasta maná: los círculos azules, arriba de los elementos. Cada eslabón gasta uno, y la mitad si
+te sale perfecto; el rayo gasta mientras está prendido, más cuanto más fuerte. Si pifiás, lo gastado se
+pierde. Vuelve solo cuando dejás de castear. El bastón y algunas prendas dan más.
+
 Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
 cuanto más larga, más fuerte, pero si errás te explota en la cara.
 Cuántas entran depende de tu equipo: 3 sin nada, y hasta 8 con lo mejor. Se ven como huecos arriba de los poderes.
@@ -68,7 +72,7 @@ Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
 ## Los elementos
 
 Llevás hasta cuatro elementos, y son tuyos: no dependen del bastón. Si uno lo tiene otro jugador, no lo podés usar.
-Un golpe fuerte te puede volar el bastón. Sin él seguís casteando, pero con los aros más rápidos y menos cadenas.
+Un golpe fuerte te puede volar el bastón. Sin él seguís casteando, pero con los aros más rápidos y menos maná.
 Lo juntás pasando por arriba, y la telequinesis se lo trae al que lo perdió.
 
 **Ataques:** se mezclan entre ellos.

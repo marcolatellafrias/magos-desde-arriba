@@ -37,14 +37,15 @@ const TIPOS := {
 	"fuerza": {"nombre": "Poción de furia", "clase": POCION, "forma": "frasco", "color": Color(0.8, 0.2, 0.75), "dice": "Tus hechizos pegan la mitad más, %d s.", "valores": [10, 18, 30]},
 	"calma": {"nombre": "Poción de calma", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.85, 0.35), "dice": "El pulso va más lento, %d s.", "valores": [10, 18, 30]},
 	"bomba": {"nombre": "Bomba de fuego", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.3, 0.05), "dice": "Se tira al cursor: explota como %d de fuego.", "valores": [2, 4, 6]},
+	"mana": {"nombre": "Poción de maná", "clase": POCION, "forma": "frasco", "color": Color(0.2, 0.45, 1.0), "dice": "Te llena %d de maná.", "valores": [3, 6, 10]},
 	# bastones: el orden es el de Baston.LISTA
-	"baston0": {"nombre": "Ramita", "clase": BASTON, "forma": "baston", "cual": 0, "dice": "Un lugar más de cadena.", "lugares": 1},
-	"baston1": {"nombre": "Vara de roble", "clase": BASTON, "forma": "baston", "cual": 1, "dice": "Dos lugares más de cadena.", "lugares": 2},
-	"baston2": {"nombre": "Cayado", "clase": BASTON, "forma": "baston", "cual": 2, "dice": "Tres lugares más de cadena.", "lugares": 3},
-	"baston3": {"nombre": "Bastón antiguo", "clase": BASTON, "forma": "baston", "cual": 3, "dice": "Cuatro lugares más de cadena.", "lugares": 4},
+	"baston0": {"nombre": "Ramita", "clase": BASTON, "forma": "baston", "cual": 0, "dice": "Uno más de maná.", "mana": 1},
+	"baston1": {"nombre": "Vara de roble", "clase": BASTON, "forma": "baston", "cual": 1, "dice": "Dos más de maná.", "mana": 2},
+	"baston2": {"nombre": "Cayado", "clase": BASTON, "forma": "baston", "cual": 2, "dice": "Tres más de maná.", "mana": 3},
+	"baston3": {"nombre": "Bastón antiguo", "clase": BASTON, "forma": "baston", "cual": 3, "dice": "Cuatro más de maná.", "mana": 4},
 	# ropa: la de siempre no da nada
 	"sombrero0": {"nombre": "Sombrero de punta", "clase": CABEZA, "forma": "punta", "color": Color(0.4, 0.36, 0.72), "dice": "El de siempre."},
-	"alero": {"nombre": "Sombrero de ala ancha", "clase": CABEZA, "forma": "alero", "color": Color(0.4, 0.36, 0.72), "dice": "Un lugar más de cadena.", "lugares": 1},
+	"alero": {"nombre": "Sombrero de ala ancha", "clase": CABEZA, "forma": "alero", "color": Color(0.4, 0.36, 0.72), "dice": "Uno más de maná.", "mana": 1},
 	"tiara": {"nombre": "Tiara de luna", "clase": CABEZA, "forma": "tiara", "color": Color(0.35, 0.8, 1.0), "dice": "Los aros van un 15% más lentos.", "ritmo_propio": 1.15},
 	"astas": {"nombre": "Corona de astas", "clase": CABEZA, "forma": "astas", "color": Color(0.45, 0.32, 0.2), "dice": "Lo que empieza con planta pega un 35% más.", "elemento": Poderes.PLANTA, "potencia": 1.35},
 	"tunica0": {"nombre": "Túnica de aprendiz", "clase": TUNICA, "forma": "tunica", "color": Color(0.4, 0.36, 0.72), "dice": "La de siempre."},
@@ -57,10 +58,12 @@ const TIPOS := {
 	"brasa": {"nombre": "Anillo de brasa", "clase": ANILLO, "forma": "anillo", "color": Color(1.0, 0.35, 0.1), "dice": "Lo que empieza con fuego pega un 35% más.", "elemento": Poderes.FUEGO, "potencia": 1.35},
 	"tormenta": {"nombre": "Anillo de tormenta", "clase": ANILLO, "forma": "anillo", "color": Color(0.4, 0.75, 1.0), "dice": "Lo que empieza con rayo pega un 35% más.", "elemento": Poderes.RAYO, "potencia": 1.35},
 	"cobre": {"nombre": "Anillo de cobre", "clase": ANILLO, "forma": "anillo", "color": Color(0.8, 0.5, 0.3), "dice": "Todo pega un 12% más.", "potencia": 1.12},
+	"rocio": {"nombre": "Anillo de rocío", "clase": ANILLO, "forma": "anillo", "color": Color(0.3, 0.55, 1.0), "dice": "El maná vuelve la mitad más rápido.", "mana_rapido": 1.5},
+	"pozo": {"nombre": "Collar del pozo", "clase": COLLAR, "forma": "collar", "color": Color(0.25, 0.45, 1.0), "dice": "Dos más de maná.", "mana": 2},
 	"perdon": {"nombre": "Collar del perdón", "clase": COLLAR, "forma": "collar", "color": Color(0.9, 0.9, 1.0), "dice": "Cada 20 s te perdona una pifia: no explota.", "perdona": 20.0},
 	"muelas": {"nombre": "Collar de muelas", "clase": COLLAR, "forma": "collar", "color": Color(0.95, 0.9, 0.7), "dice": "Todo pega un 12% más.", "potencia": 1.12}}
 
-const POCIONES := ["curar", "revivir", "prisa", "fuerza", "calma", "bomba"]  # las teclas 1 a 6
+const POCIONES := ["curar", "revivir", "prisa", "fuerza", "calma", "bomba", "mana"]  # las teclas 1 a 7
 
 ## Lo que se puede hacer en cada estación. `mejora` es para el bastón que llevás puesto.
 const RECETAS := {
@@ -69,6 +72,7 @@ const RECETAS := {
 		{"sale": "prisa", "lleva": {"ala": 1, "menta": 1}},
 		{"sale": "fuerza", "lleva": {"colmillo": 2, "hongo": 1}},
 		{"sale": "calma", "lleva": {"luna": 1, "ojo": 1}},
+		{"sale": "mana", "lleva": {"luna": 1, "menta": 1}},
 		{"sale": "bomba", "lleva": {"ceniza": 2, "colmillo": 1}},
 		{"sale": "revivir", "lleva": {"mandragora": 1, "luna": 1, "hueso": 1}}],
 	"yunque": [
@@ -80,7 +84,7 @@ const RECETAS := {
 		{"sale": "cobre", "lleva": {"hierro": 2, "hueso": 1}}]}
 
 const COMUNES := ["menta", "menta", "hongo", "hongo", "luna", "ala", "colmillo", "ceniza", "hueso", "mandragora", "ojo", "rama", "rama", "rama", "hierro", "hierro", "ambar"]
-const RAROS := ["lana", "salamandra", "musgo", "liebre", "plomo", "brasa", "tormenta", "cobre", "perdon", "muelas", "alero", "tiara", "astas", "baston2", "baston3"]
+const RAROS := ["lana", "salamandra", "musgo", "liebre", "plomo", "brasa", "tormenta", "cobre", "rocio", "pozo", "perdon", "muelas", "alero", "tiara", "astas", "baston2", "baston3"]
 const DE_BICHO := [["colmillo", "menta", "rama"], ["ojo", "luna", "ala"], ["cuerno", "hierro", "ambar"]]  # duende, brujo, ogro
 
 static var _azar := RandomNumberGenerator.new()  # aparte, para no mover el azar del juego
