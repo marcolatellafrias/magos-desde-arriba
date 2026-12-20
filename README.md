@@ -34,7 +34,7 @@ I                 inventario: lo puesto y la mochila
 Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
 Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
-H                 esconder la ayuda
+H                 abrir o cerrar la ayuda
 C                 cambia cómo se ve el ritmo en el piso
 V                 cambia cómo se oye
 B                 cambia los gestos con que lo marca el mago (con Shift, las tres van para atrás)

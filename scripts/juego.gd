@@ -660,20 +660,20 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_L:
 			Mochila.sin_tope = not Mochila.sin_tope
 			mago.ajustar()
-			hud.decir("Maná infinito, para probar" if Mochila.sin_tope else "Maná según tu equipo: %d" % Mochila.mana(), Color.WHITE)
+			hud.movio("L")
 		elif evento.physical_keycode == KEY_C:  # cómo se ve el ritmo; con Shift, para atrás
-			Opciones.circulo = _otro("Piso", Circulo.ESTILOS, Opciones.circulo, evento)
+			Opciones.circulo = _otro("C", Circulo.ESTILOS, Opciones.circulo, evento)
 			mago.circulo.visible = true
 			Opciones.guardar()
 		elif evento.physical_keycode == KEY_V:  # cómo se oye
-			Opciones.oido = _otro("Oído", Sonidos.SENIALES, Opciones.oido, evento)
+			Opciones.oido = _otro("V", Sonidos.SENIALES, Opciones.oido, evento)
 			Opciones.guardar()
 		elif evento.physical_keycode == KEY_B:  # qué hace el mago
-			Opciones.gesto = _otro("Cuerpo", MagoCuerpo.GESTOS, Opciones.gesto, evento)
+			Opciones.gesto = _otro("B", MagoCuerpo.GESTOS, Opciones.gesto, evento)
 			Opciones.guardar()
 		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
 			mago.circulo.visible = not mago.circulo.visible
-			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
+			hud.movio("T")
 	elif evento is InputEventMouseButton and evento.pressed:
 		if apunta_frasco() and evento.button_index == MOUSE_BUTTON_RIGHT:  # se arrepintió
 			frasco_en_mano = ""
@@ -691,12 +691,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_derecho = _voy_a == null
 
 
-## El que sigue de una lista de formas, o el de antes con Shift. Lo dice en pantalla.
-func _otro(que: String, lista: Array, va: int, evento: InputEventKey) -> int:
-	va = posmod(va + (-1 if evento.shift_pressed else 1), lista.size())
-	hud.callar()
-	hud.decir("%s %d de %d · %s: %s" % [que, va + 1, lista.size(), lista[va][0], lista[va][1]], Color.WHITE)
-	return va
+## El que sigue de una lista de formas, o el de antes con Shift. Se ve arriba a la izquierda.
+func _otro(letra: String, lista: Array, va: int, evento: InputEventKey) -> int:
+	hud.movio(letra)
+	return posmod(va + (-1 if evento.shift_pressed else 1), lista.size())
 
 
 ## Un toque la toma; manteniendo se apunta, y al soltar vuela.

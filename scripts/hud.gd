@@ -4,11 +4,14 @@ extends Control
 ## está acá: lo dibuja Circulo, en el piso.
 
 const AZUL := Color(0.3, 0.6, 1.0)  # el maná
+const VERDE := Color(0.55, 0.9, 0.5)
 const ROJO := Color(1, 0.35, 0.3)
 const AMARILLO := Color(1, 0.85, 0.35)
 
-var ayuda := true
+var ayuda := false
 var _textos: Array[Dictionary] = []
+var _movida := ""  # la última perilla que se tocó
+var _movio := 0.0
 var _seco := 0.0  # recién quiso castear sin maná
 var _numeros: Array[Dictionary] = []
 var _golpe_tecla: Array[float] = []
@@ -27,11 +30,6 @@ func _ready() -> void:
 	var c := Juego.actual.mago.conjuro
 	c.cerrada.connect(func(_p: int, _calidad: int) -> void: _cierre = 1.0)
 	c.nota.connect(func(p: int, _calidad: int, _i: int) -> void: _golpe_tecla[p] = 1.0)
-
-
-## Saca los carteles que estén, para que no se junten.
-func callar() -> void:
-	_textos.clear()
 
 
 func decir(texto: String, color: Color, fuerza := 1) -> void:
@@ -58,6 +56,7 @@ func _process(delta: float) -> void:
 		_golpe_tecla[i] = maxf(0.0, _golpe_tecla[i] - delta * 5.0)
 	_cierre = maxf(0.0, _cierre - delta * 3.0)
 	_seco = maxf(0.0, _seco - delta)
+	_movio = maxf(0.0, _movio - delta * 1.5)
 	_fogonazo.a = maxf(0.0, _fogonazo.a - delta * 1.6)
 	queue_redraw()
 
@@ -104,7 +103,7 @@ func _draw() -> void:
 	if o.activa:
 		var que := "empieza en %d" % ceili(o.calma) if Red.manda() and o.calma > 0.0 else "quedan %d" % o.quedan
 		_centrado(Vector2(size.x / 2.0, 66), "Ronda %d   ·   %s" % [o.ronda, que], 24, AMARILLO)
-	elif not ayuda:
+	else:
 		_centrado(Vector2(size.x / 2.0, 66), "Enter: que vengan", 15, Color(1, 1, 1, 0.5))
 	if Red.jugadores.size() > 1:
 		var tabla := PackedStringArray()
@@ -119,23 +118,78 @@ func _draw() -> void:
 		var salto: float = 1.0 + maxf(0.0, 0.15 - d.t) * 3.0
 		var y: float = centro.y - 130 - d.t * 25 - (_textos.size() - 1 - i) * 30
 		_centrado(Vector2(centro.x, y), d.texto, int(d.tam * salto), Color(d.color, clampf((1.3 - d.t) * 3.0, 0, 1)))
-	if ayuda and not o.activa and not j.mochila.visible and not j.taller.visible:
-		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
-			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E R: tus elementos. Tab: cambiarlos. Esc: menú y jugar con amigos",
-			"Castear gasta maná (los círculos azules); se llena solo cuando dejás de castear",
-			"I: inventario   ·   1 a 7: pociones (toque: tomar; mantener: apuntar y tirar)   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
-			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
-			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
-			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
-			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene nueve, Vida dos",
-			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
-			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
-			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
-			"Un golpe de 4 desmembra y uno de 7 desintegra: a ése sólo lo revive el altar",
-			"Telequinesis: dejá apretado el clic, revoleá y soltá", "El ritmo: C, cómo se ve en el piso   ·   V, cómo se oye   ·   B, cómo lo marca el mago   ·   T: con o sin círculo   ·   H: esconder esto"]
-		for i in lineas.size():
-			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
+	_perillas(j)
+	if ayuda:
+		_ayuda()
+
+
+const PERILLAS := {"C": Color(1.0, 0.6, 0.3), "V": Color(0.45, 0.8, 1.0), "B": Color(0.7, 1.0, 0.45), "T": Color(1.0, 0.85, 0.4), "L": Color(0.45, 0.6, 1.0)}
+
+## Cambió una perilla: su renglón se enciende un momento.
+func movio(letra: String) -> void:
+	_movida = letra
+	_movio = 1.0
+
+
+## Una tecla dibujada. Devuelve dónde termina.
+func _tecla(donde: Vector2, letra: String, color: Color) -> float:
+	var w := maxf(22.0, _fuente.get_string_size(letra, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0)
+	var r := Rect2(donde, Vector2(w, 21))
+	draw_rect(r, Color(0.07, 0.07, 0.12, 0.9))
+	draw_rect(r, color, false, 1.5)
+	_centrado(r.get_center() + Vector2(0, 5), letra, 13, color.lerp(Color.WHITE, 0.4))
+	return r.end.x
+
+
+## Lo que se cambia con una tecla, y cómo está. Un renglón cada uno, siempre a la vista.
+func _perillas(j: Juego) -> void:
+	var circulo := j.mago.circulo.visible
+	var filas := [["C", "Piso", Circulo.ESTILOS, Opciones.circulo], ["V", "Oído", Sonidos.SENIALES, Opciones.oido], ["B", "Cuerpo", MagoCuerpo.GESTOS, Opciones.gesto],
+		["T", "Círculo", [["no"], ["sí"]], int(circulo)], ["L", "Maná", [["normal"], ["infinito"]], int(Mochila.sin_tope)]]
+	var y := 14.0
+	for f: Array in filas:
+		var color: Color = PERILLAS[f[0]]
+		var brilla := _movio if f[0] == _movida else 0.0
+		draw_rect(Rect2(10, y - 3, 250, 27), Color(0.05, 0.05, 0.09, 0.55).lerp(Color(color, 0.6), brilla * 0.7))
+		_tecla(Vector2(14, y), f[0], color)
+		_texto(Vector2(46, y + 16), f[1], 14, Color(1, 1, 1, 0.6))
+		var apagado: bool = f[0] == "C" and not circulo
+		_texto(Vector2(108, y + 16), f[2][f[3]][0], 15, Color(1, 1, 1, 0.35) if apagado else color.lerp(Color.WHITE, 0.35 + 0.65 * brilla))
+		# En qué posición está, de cuántas.
+		var n: int = f[2].size()
+		for i in n:
+			draw_circle(Vector2(252 - (n - 1 - i) * 8.0, y + 11), 3.0 if i == f[3] else 1.8, color if i == f[3] else Color(1, 1, 1, 0.3))
+		y += 29.0
+	_tecla(Vector2(14, y), "H", Color(1, 1, 1, 0.5))
+	_texto(Vector2(46, y + 16), "Ayuda", 14, Color(1, 1, 1, 0.5))
+
+
+## La ayuda de la H: por grupos, cada renglón con su tecla o su dibujo, y pocas palabras.
+func _ayuda() -> void:
+	var grupos := [
+		["Moverse y pelear", VERDE, [["Clic der.", "caminar"], ["Clic izq.", "lanzar; también usar cofres y estaciones"], ["Enter", "empezar o cortar las rondas"], ["Esc", "menú y jugar con amigos"]]],
+		["Magia", Color(1.0, 0.6, 0.3), [["Q W E R", "tus elementos"], ["Tab", "cambiar de elementos"], ["Clic ▲", "en un recuadro: elegir su variante"], ["●", "tocar"], ["▬", "mantener, y soltar a tiempo"]]],
+		["Cosas", Color(0.9, 0.5, 0.9), [["I", "inventario"], ["1 a 7", "tomar una poción"], ["1 a 7", "manteniendo: apuntar y tirarla"]]],
+		["Mezclar", AMARILLO, [["Ataques", "el primero da la forma, el resto la cambia"], ["Ayudas", "no se mezclan: repetila para más"], ["Espíritu", "va primero; sumale ataques"]]],
+		["El ritmo", Color(0.45, 0.8, 1.0), [["C", Circulo.ESTILOS[Opciones.circulo][1]], ["V", Sonidos.SENIALES[Opciones.oido][1]], ["B", MagoCuerpo.GESTOS[Opciones.gesto][1]], ["Shift", "con C, V o B: para atrás"]]],
+		["Maná", AZUL, [["Gasta", "uno por poder; medio si sale perfecto"], ["Vuelve", "solo, cuando no casteás"], ["Sin maná", "no podés seguir la cadena"]]]]
+	const ANCHO := 420.0
+	const ALTO := 178.0
+	var caja := Rect2(size / 2.0 - Vector2(ANCHO + 14.0, ALTO * 1.5 + 46.0), Vector2(ANCHO * 2.0 + 28.0, ALTO * 3.0 + 30.0))
+	caja.position.y = maxf(8.0, caja.position.y)
+	draw_rect(caja, Color(0.05, 0.05, 0.09, 0.94))
+	draw_rect(caja, Color(1, 1, 1, 0.25), false, 2.0)
+	for i in grupos.size():
+		var g: Array = grupos[i]
+		var color: Color = g[1]
+		var aca: Vector2 = caja.position + Vector2(22.0 + (i % 2) * ANCHO, 16.0 + floorf(i / 2.0) * ALTO)
+		_texto(aca + Vector2(0, 16), g[0], 18, color)
+		draw_line(aca + Vector2(0, 24), aca + Vector2(ANCHO - 30.0, 24), Color(color, 0.4), 1.5)
+		for k in g[2].size():
+			var y: float = aca.y + 33.0 + k * 27.0
+			_tecla(Vector2(aca.x, y), g[2][k][0], color)
+			_texto(Vector2(aca.x + 86.0, y + 16), g[2][k][1], 14, Color(1, 1, 1, 0.85))
+	_centrado(Vector2(caja.get_center().x, caja.end.y - 9), "H: cerrar", 13, Color(1, 1, 1, 0.5))
 
 
 ## Las que tengo, con su tecla, abajo a la izquierda. Arriba, las que me están haciendo efecto.
