@@ -12,11 +12,11 @@ signal pifia(cadena: Array, motivo: String)
 signal pulso(fuerte: bool)
 signal llena
 signal no_va(poder: int)  # no se mezcla con lo que hay
-signal flojo  # le erró al empujar el rayo
-signal apagado  # soltó lo que mantenía, sin pifiar
+signal flojo  # le erró a una nota del rayo
+signal apagado  # se cortó el rayo, sin pifiar
 
 enum { MAL, BIEN, PERFECTO }
-enum { TOCAR, SOLTAR, EMPUJAR }  # empujar es el clic a ritmo; sólo sirve para dibujarlo
+enum { TOCAR, SOLTAR }
 
 ## Las notas de cada poder después de la primera: [en qué pulso, qué hay que hacer].
 const FIGURAS: Array[Array] = [
@@ -38,11 +38,21 @@ const FIGURAS: Array[Array] = [
 ## ese elemento es un toque por pulso, y así se sostiene.
 const MANTENER := {Poderes.FUEGO: [[1.0, SOLTAR]], Poderes.VIDA: [[1.0, SOLTAR]]}
 
-## Los rayos: pasado un pulso sin soltar, se prenden, y viven mientras no se suelte la tecla.
-const PRENDER := [[1.0, SOLTAR]]
-const RAYO_CRECE := 0.5  # por segundo, el que crece solo
-const RAYO_AGUANTA := 9.0  # segundos hasta que se recalienta
+## El rayo se alimenta tocando: no se mantiene nada, se sigue una frase de cuatro pulsos atrás de otra.
+## Cuanto más fuerte, más difícil la frase. Hay dos por nivel y se turnan, para aprenderlas.
+const FRASES := [
+	[[[0.0, TOCAR], [1.0, TOCAR], [2.0, TOCAR], [3.0, TOCAR]],
+		[[0.0, TOCAR], [1.0, TOCAR], [2.0, TOCAR], [3.0, TOCAR]]],
+	[[[0.0, TOCAR], [1.0, TOCAR], [1.5, TOCAR], [2.0, TOCAR], [3.0, TOCAR]],
+		[[0.0, TOCAR], [1.0, TOCAR], [2.0, TOCAR], [2.5, TOCAR], [3.0, TOCAR]]],
+	[[[0.0, TOCAR], [0.5, TOCAR], [1.0, TOCAR], [2.0, TOCAR], [3.0, SOLTAR]],
+		[[0.0, TOCAR], [1.0, SOLTAR], [1.5, TOCAR], [2.0, TOCAR], [3.0, TOCAR]]],
+	[[[0.0, TOCAR], [0.5, TOCAR], [1.5, TOCAR], [2.0, TOCAR], [2.5, TOCAR], [3.0, TOCAR]],
+		[[0.0, TOCAR], [1.0, SOLTAR], [1.5, TOCAR], [2.0, TOCAR], [2.5, TOCAR], [3.0, TOCAR]]]]
+const SUBE := [0.0, 2.2, 4.0, 6.5]  # desde qué fuerza toca cada nivel
+const LARGO_FRASE := 4.0
 const RAYO_TOPE := 12.0
+const ERRORES := 3  # seguidos, y explota
 
 const PULSOS_DE_ESPERA := 3  # pulsos que aguanta la cadena sin que hagas nada
 const PERIODO := 0.85
@@ -65,8 +75,10 @@ var modo := Poderes.TOQUE  # cómo empezó la cadena
 var elegidas := {}  # elemento -> su variante; la que no está es la de siempre
 var rayo := 0.0  # la fuerza del rayo prendido; 0, no hay
 var aumento := 1.0  # lo que le suma el equipo del que lo tira
-var _prendido := 0.0
+var frase := 0  # nivel * 2 + cuál de las dos
+var _vueltas := 0  # frases que lleva: cada una lo acelera un poco
 var _errados := 0
+var _apretada := -1  # con qué tecla se está sosteniendo una nota del rayo
 var lento := 1.0  # cuánto más largo es cada pulso: un aliado le dio tiempo
 var _puntos: Array[int] = []
 
@@ -83,7 +95,7 @@ func demorar(cuanto: float) -> void:
 
 ## Todo lo que hace falta para dibujarlo en otra máquina.
 func foto() -> Array:
-	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha, lento, modo, rayo, aumento]
+	return [PackedInt32Array(cadena), PackedInt32Array(calidades), figura, indice, tiempo, espera_racha, racha, lento, modo, rayo, aumento, frase]
 
 
 func copiar(f: Array) -> void:
@@ -98,6 +110,7 @@ func copiar(f: Array) -> void:
 	modo = f[8]
 	rayo = f[9]
 	aumento = f[10]
+	frase = f[11]
 	if figura != -1 and indice >= notas().size():  # justo la terminó
 		figura = -1
 
@@ -107,10 +120,8 @@ static func empieza(poder: int, como: int) -> Array:
 	match como:
 		Poderes.MANTENIDO:
 			return [[0.0, TOCAR]] + MANTENER[poder]
-		Poderes.RAYO_SOLO:
-			return [[0.0, TOCAR], [2.0, SOLTAR]]
-		Poderes.RAYO_PULSO:
-			return [[0.0, TOCAR], [2.0, SOLTAR], [0.7, EMPUJAR], [1.35, EMPUJAR]]
+		Poderes.RAYO_SEGUIDO:
+			return [[0.0, TOCAR], [0.7, TOCAR], [1.05, TOCAR], [1.4, TOCAR], [2.1, TOCAR]]
 	return [[0.0, TOCAR]] + FIGURAS[poder]
 
 
@@ -120,8 +131,8 @@ func variante(poder: int) -> int:
 
 ## Las notas del eslabón `i`, si es de ese poder.
 func notas_de(i: int, poder: int) -> Array:
-	if i == 0 and Poderes.es_rayo(modo):
-		return PRENDER
+	if modo == Poderes.RAYO_SEGUIDO:
+		return []
 	if modo == Poderes.MANTENIDO:
 		if i == 0:
 			return MANTENER[poder]
@@ -150,7 +161,13 @@ func activo() -> bool:
 
 
 func periodo() -> float:
-	return lento * maxf(PERIODO_MINIMO, PERIODO - PERIODO_MENOS * maxi(1, cadena.size() + int(maxf(0.0, rayo - 1.0)) + (1 if figura != -1 else 0)))
+	if rayo > 0.0:
+		return lento * maxf(PERIODO_MINIMO, PERIODO - 0.035 * rayo - 0.006 * _vueltas)
+	return lento * maxf(PERIODO_MINIMO, PERIODO - PERIODO_MENOS * maxi(1, cadena.size() + (1 if figura != -1 else 0)))
+
+
+func la_frase() -> Array:
+	return FRASES[frase / 2][frase % 2]
 
 
 func completo() -> bool:
@@ -175,6 +192,8 @@ func _calificar(error: float, margen: float) -> int:
 
 ## Qué tan bien saldría apretar ahora mismo.
 func ahora() -> int:
+	if rayo > 0.0:
+		return _calificar(tiempo / periodo() - la_frase()[indice][0], MARGEN_BIEN)
 	if figura != -1:
 		var cuando: float = notas()[indice][0]
 		return _calificar(tiempo / periodo() - cuando, MARGEN_BIEN)
@@ -184,6 +203,12 @@ func ahora() -> int:
 ## Las notas que vienen: [cuánto falta en pulsos, TOCAR o SOLTAR]. En medio de una figura, sólo las suyas.
 func proximas() -> Array:
 	var res := []
+	if rayo > 0.0:
+		var va := tiempo / periodo()
+		for i in range(indice, la_frase().size()):
+			res.append([la_frase()[i][0] - va, la_frase()[i][1]])
+		res.append([LARGO_FRASE - va, TOCAR])  # todas empiezan igual
+		return res
 	var t := (tiempo if activo() else espera_racha) / periodo()
 	if figura != -1:
 		var suyas := notas()
@@ -198,6 +223,11 @@ func proximas() -> Array:
 
 ## De 0 a 1, cuánto va de la nota que se está manteniendo (-1 si no hay).
 func mantenido() -> float:
+	if rayo > 0.0:
+		if la_frase()[indice][1] != SOLTAR:
+			return -1.0
+		var de: float = la_frase()[indice - 1][0]
+		return clampf((tiempo / periodo() - de) / (la_frase()[indice][0] - de), 0.0, 1.0)
 	if figura == -1 or notas()[indice][1] != SOLTAR:
 		return -1.0
 	var desde: float = notas()[indice - 1][0] if indice > 0 else 0.0
@@ -218,21 +248,14 @@ func avanzar(delta: float) -> void:
 	tiempo += delta
 	if floorf(tiempo / medio) > antes:
 		pulso.emit(posmod(int(floorf(tiempo / medio)), 2) == 0)
-	if Poderes.es_rayo(modo) and cadena.is_empty():
-		if tiempo >= periodo():
-			_prender()
-		return
-	if rayo > 0.0 and not _arder(delta):
+	if rayo > 0.0:
+		if tiempo / periodo() > la_frase()[indice][0] + MARGEN_BIEN:  # dejó pasar una
+			_errar(true)
 		return
 	if figura != -1:
 		var n: Array = notas()[indice]
 		if tiempo / periodo() > n[0] + MARGEN_BIEN:
 			_fallar("No soltaste a tiempo" if n[1] == SOLTAR else "Se te pasó")
-	elif rayo > 0.0:
-		if tiempo > periodo() * (1.0 + MARGEN_BIEN):  # dejó pasar un pulso
-			tiempo -= periodo()
-			if modo == Poderes.RAYO_PULSO:
-				_crecer(maxf(1.0, rayo - 0.5))
 	elif tiempo > periodo() * (PULSOS_DE_ESPERA + MARGEN_BIEN):
 		_fallar("Se te fue de las manos")
 
@@ -242,15 +265,16 @@ func tope_rayo() -> float:
 	return RAYO_TOPE if limite == 0 else 2.0 + limite
 
 
-func _prender() -> void:
-	var poder := figura
+func _prender(poder: int) -> void:
 	cadena.append(poder)
 	calidades.append(BIEN)
-	figura = -1
-	tiempo = 0.0
 	rayo = 1.0
-	_prendido = 0.0
+	frase = 0
+	indice = 1  # la primera es la que lo prendió
+	_vueltas = 0
 	_errados = 0
+	_apretada = poder
+	nota.emit(poder, BIEN, 0)
 	cerrada.emit(poder, BIEN)
 
 
@@ -261,44 +285,74 @@ func _crecer(hasta: float) -> void:
 	tiempo *= periodo() / antes
 
 
-## El que crece solo no pide ritmo: lo que pide es saber cuándo cortarlo.
-func _arder(delta: float) -> bool:
-	_prendido += delta
-	if modo == Poderes.RAYO_SOLO:
-		_crecer(minf(0.6 * tope_rayo(), rayo + RAYO_CRECE * delta))
-		if _prendido > RAYO_AGUANTA:
-			_fallar("Se recalentó: soltalo antes")
-			return false
-	return true
+func _seguir_frase() -> void:
+	indice += 1
+	if indice < la_frase().size():
+		return
+	tiempo -= LARGO_FRASE * periodo()
+	var antes := periodo()
+	_vueltas += 1
+	tiempo *= periodo() / antes
+	var nivel := 0
+	for i in SUBE.size():
+		if rayo >= SUBE[i]:
+			nivel = i
+	frase = nivel * 2 + _vueltas % 2
+	indice = 0
 
 
 ## De 0 a 1, qué tan cerca está de explotarle.
 func calor() -> float:
-	if rayo <= 0.0:
-		return 0.0
-	return _prendido / RAYO_AGUANTA if modo == Poderes.RAYO_SOLO else _errados / 3.0
+	return _errados / float(ERRORES) if rayo > 0.0 else 0.0
 
 
-## El clic al pulso.
-func empujar() -> void:
-	if rayo <= 0.0 or figura != -1 or modo != Poderes.RAYO_PULSO:
-		return
-	var calidad := calidad_de(tiempo)
-	if calidad == MAL:
-		_errados += 1
-		if _errados >= 3:
-			_fallar("Se te descontroló")
-			return
-		_crecer(maxf(1.0, rayo - 1.0))
-		flojo.emit()
-		return
+## Una nota bien tocada: con el elemento del rayo lo alimenta; con otro ataque, se lo mezcla.
+func _acertar(poder: int, calidad: int) -> void:
 	_errados = 0
-	tiempo -= periodo()
-	_crecer(minf(tope_rayo(), rayo + (1.0 if calidad == PERFECTO else 0.6)))
-	nota.emit(cadena[0], calidad, 0)
+	nota.emit(poder, calidad, 0)
+	if poder == cadena[0]:
+		_crecer(minf(tope_rayo(), rayo + (0.3 if calidad == PERFECTO else 0.2)))
+	elif la_frase()[indice][1] == TOCAR and not completo():
+		cadena.append(poder)
+		calidades.append(calidad)
+		cerrada.emit(poder, calidad)
+	_seguir_frase()
+
+
+## `sigue`: si esa nota ya pasó, o si todavía la puede tocar.
+func _errar(sigue: bool) -> void:
+	_errados += 1
+	if _errados >= ERRORES:
+		_fallar("Se te descontroló")
+		return
+	flojo.emit()
+	_crecer(maxf(1.0, rayo - 0.6))
+	if not sigue:
+		return
+	# Si era una que se mantiene, se pierde entera.
+	if la_frase()[indice][1] == TOCAR and indice + 1 < la_frase().size() and la_frase()[indice + 1][1] == SOLTAR:
+		_seguir_frase()
+	_seguir_frase()
+
+
+func _tocar_rayo(poder: int) -> void:
+	if not Poderes.se_mezcla(cadena, poder):
+		no_va.emit(poder)
+		return
+	if la_frase()[indice][1] == SOLTAR:  # está sosteniendo otra
+		return
+	var calidad := ahora()
+	if calidad == MAL:
+		_errar(false)
+		return
+	_apretada = poder
+	_acertar(poder, calidad)
 
 
 func presionar(poder: int) -> void:
+	if rayo > 0.0:
+		_tocar_rayo(poder)
+		return
 	if figura != -1:
 		if poder != figura:
 			_fallar("Tecla equivocada")
@@ -329,6 +383,9 @@ func presionar(poder: int) -> void:
 		tiempo -= maxf(1.0, roundf(tiempo / periodo())) * periodo()
 	if cadena.is_empty():
 		modo = variante(poder)
+		if modo == Poderes.RAYO_SEGUIDO:
+			_prender(poder)
+			return
 	figura = poder
 	indice = 0
 	_puntos = [calidad]
@@ -338,10 +395,13 @@ func presionar(poder: int) -> void:
 
 
 func soltar(poder: int) -> void:
-	if Poderes.es_rayo(modo) and poder == (figura if cadena.is_empty() else cadena[0]):
-		_vaciar()
-		espera_racha = -1.0
-		apagado.emit()
+	if rayo > 0.0:
+		if poder == _apretada and la_frase()[indice][1] == SOLTAR:
+			var calidad := ahora()
+			if calidad == MAL:
+				_errar(true)
+			else:
+				_acertar(poder, calidad)
 		return
 	if figura == -1 or poder != figura:
 		return
@@ -387,8 +447,14 @@ func _completar(dura: float) -> void:
 func lanzar() -> void:
 	if not activo():
 		return
-	if Poderes.es_rayo(modo):  # no se lanza: ya está saliendo
-		empujar()
+	if rayo > 0.0:  # el clic lo termina: descarga todo en la punta, y mejor si cae en una nota
+		var bien := ahora()
+		var todo := cadena.duplicate()
+		var fuerza_: float = rayo * aumento * [0.5, 1.0, 1.35][bien]
+		racha = racha if bien != MAL else 0
+		_vaciar()
+		espera_racha = 0.0 if bien != MAL else -1.0
+		lanzado.emit(todo, fuerza_, bien, false, Poderes.RAYO_SEGUIDO)
 		return
 	if cadena.is_empty():
 		_fallar("No la cerraste")

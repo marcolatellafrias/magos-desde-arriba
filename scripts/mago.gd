@@ -86,6 +86,8 @@ func _ready() -> void:
 	conjuro.pifia.connect(_al_pifiar)
 	conjuro.flojo.connect(func() -> void:
 		sonar("puf", 1.2, -5.0)
+		if is_instance_valid(_chorro):
+			_chorro.pulso = -1.0
 		circulo.romper())
 	conjuro.apagado.connect(func() -> void:
 		_vaciar_orbes()
@@ -735,7 +737,9 @@ func _al_tocar(poder: int, calidad: int, indice: int) -> void:
 		Red.contar("nota", [conjuro.foto(), poder, calidad, indice])
 	var j := Juego.actual
 	var color: Color = Poderes.COLORES[poder]
-	var n := mini(conjuro.cadena.size(), 8)
+	var n := mini(maxi(conjuro.cadena.size(), int(conjuro.rayo)), 8)
+	if is_instance_valid(_chorro):
+		_chorro.pulso = 1.0 if calidad == Conjuro.PERFECTO else 0.7
 	var perfecto := calidad == Conjuro.PERFECTO
 	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
 	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2, 1.335][indice]
@@ -775,11 +779,16 @@ func _al_sumar(poder: int, calidad: int) -> void:
 	Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[poder], 1.0 + n * 0.4, 0.3, 0.12 + n * 0.05)
 
 
+## Dónde termina el rayo que le está saliendo.
+func punta_del_rayo() -> Vector3:
+	return _chorro.punta() if is_instance_valid(_chorro) else mano()
+
+
 func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool, modo: int) -> void:
 	_apuntar()
-	if bebe > 0.0:
+	if bebe > 0.0 and modo != Poderes.RAYO_SEGUIDO:
 		potencia *= 0.5
-	if _soy_yo():
+	if _soy_yo() and modo != Poderes.RAYO_SEGUIDO:  # el rayo ya lo trae
 		potencia *= Mochila.potencia(cadena[0]) * (1.5 if furia > 0.0 else 1.0)
 	_tirados += 1
 	var hechizo := quien * 100000 + _tirados

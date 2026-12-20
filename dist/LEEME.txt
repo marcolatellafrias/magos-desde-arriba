@@ -41,11 +41,11 @@ Cómo se conjura
   Algunos elementos tienen variantes: hacé clic en su recuadro, abajo, y elegí cuál sale con esa tecla.
     Fuego  bola que explota            un toque
            anillo que gira             mantener y soltar a tiempo; sigue mientras toques el ritmo; el clic lo termina
-           rayo que crece solo         mantener; soltalo antes de que se recaliente, a los 9 segundos
-           rayo a ritmo                mantener, y clic en cada pulso para hacerlo más fuerte; errar lo achica,
-                                       y tres errores seguidos te explotan
+           rayo                        un toque lo prende; seguí la frase que aparece abajo para alimentarlo
     Vida   cura o revive, o cura alrededor (mantener)
-  A un rayo prendido le podés sumar otros ataques a tiempo. Cuanto más fuerte, más te cuesta girar y más te empuja.
+  El rayo: cada nota a tiempo lo hace más fuerte y más largo, y las frases se van complicando. Si una nota la
+  tocás con la tecla de otro ataque, se lo mezcla en vez de alimentarlo. Errar lo achica; tres errores seguidos
+  y te explota. El clic lo termina con una descarga en la punta, más fuerte si cae en una nota.
 
   Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
   Los demás lo modifican: cuantos más, más se nota.

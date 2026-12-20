@@ -1,30 +1,29 @@
 extends "res://tests/magia.gd"
-## Elegir la variante tocando el recuadro, y los dos rayos de fuego. Sin peleas: el reloj del conjuro se mueve a mano.
-func clic_en(p: Vector2) -> void:
-	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = p; j._unhandled_input(e)
+## El rayo que se alimenta tocando. Sin peleas: el reloj del conjuro se mueve a mano.
+func nota_bien(c, p: int) -> void:
+	var n = c.la_frase()[c.indice]; c.tiempo = n[0] * c.periodo()
+	if n[1] == 0: c.presionar(p)
+	else: c.soltar(p)
 func correr() -> void:
 	create_timer(25.0).timeout.connect(func(): print("fallas: se colgó"); quit())
 	j = load("res://main.tscn").instantiate(); root.add_child(j); current_scene = j
-	j.set_process_unhandled_input(false); await esperar(0.4); var m = j.mago; var c = m.conjuro; var hud = j.hud; hud.ayuda = false
-	m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; j.cursor_forzado = Vector3(0, 0, -3)
-	for modo in 4:
-		clic_en(hud._carta(0).get_center()); ver(hud._abierta == 0, "abre el menú")
-		if modo == 2: await process_frame; await process_frame; await foto("v_menu")
-		clic_en(hud._opcion(0, modo).get_center()); ver(c.variante(F) == modo and hud._abierta == -1 and not c.activo(), "elige %d" % modo)
-	# el de siempre y el anillo
-	c.elegidas[F] = 0; c.presionar(F); ver(c.cadena == [F] and c.modo == 0, "bola: un toque y listo"); c.cortar()
-	c.elegidas[F] = 1; c.presionar(F); c.tiempo = c.periodo(); c.soltar(F); ver(c.cadena == [F] and c.modo == 1, "anillo"); c.cortar()
-	# el que crece solo
-	c.elegidas[F] = 2; c.presionar(F); ver(c.rayo == 0.0, "espera antes de prender"); c.soltar(F); ver(not c.activo(), "soltar antes no castiga")
-	var d0 = j.dummies[0]; d0.vida = 100.0; d0.global_position = Vector3(0, 0, 1)
-	c.presionar(F); c.tiempo = c.periodo(); await esperar(0.5); ver(c.rayo > 1.0 and is_instance_valid(m._chorro), "se prende: %.1f" % c.rayo); ver(d0.vida < 100.0, "y quema: %.0f" % d0.vida); await foto("v_rayo")
-	c.soltar(F); await process_frame; await process_frame; ver(not is_instance_valid(m._chorro), "soltar lo apaga")
-	c.presionar(F); c.tiempo = c.periodo(); c.avanzar(0.01); c._prendido = 8.99; c.avanzar(0.05); ver(not c.activo() and m.bloqueo > 0.0, "si no lo soltás, explota"); m.bloqueo = 0.0; m.caido = 0.0; m.empuje = Vector3.ZERO; m.vida = 100.0; m.fuego = 0.0
-	# a ritmo
-	c.elegidas[F] = 3; c.presionar(F); c.tiempo = c.periodo(); c.avanzar(0.001); c.limite = 8
-	for i in 6: c.tiempo = c.periodo(); c.lanzar()
-	ver(is_equal_approx(c.rayo, 7.0), "seis clics perfectos: %.1f" % c.rayo); m.global_position = Vector3(0, 0, 5); await esperar(0.5); await foto("v_ritmo")
-	c.tiempo = c.periodo() * 0.5; var r: float = c.rayo; c.lanzar(); ver(c.rayo < r - 0.9, "errar lo achica")
-	c.tiempo = c.periodo(); c.presionar(V); ver(c.figura == V, "le sumo viento"); c.tiempo = c.periodo(); c.soltar(V); ver(c.cadena == [F, V] and c.rayo > 4.0, "y queda mezclado"); await esperar(0.15); await foto("v_mezcla")
-	c.soltar(F); ver(not c.activo(), "se apaga")
+	j.set_process_unhandled_input(false); await esperar(0.4); var m = j.mago; var c = m.conjuro; j.hud.ayuda = false
+	m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; j.cursor_forzado = Vector3(0, 0, -3); c.limite = 8
+	c.elegidas[F] = 2; c.presionar(F); ver(c.rayo == 1.0 and c.indice == 1, "un toque lo prende"); c.soltar(F); ver(c.rayo == 1.0, "soltar no lo apaga")
+	await esperar(0.3); var corto: float = m._chorro._largo; await foto("v_corto"); ver(absf(corto - 6.0) < 0.6, "empieza a media distancia: %.1f" % corto)
+	for i in 3: nota_bien(c, F)
+	ver(c.frase == 1 and c.indice == 0 and is_equal_approx(c.rayo, 1.9), "cuatro notas, otra frase: %.1f" % c.rayo)
+	var vistas := {}
+	for i in 60: vistas[c.frase] = true; nota_bien(c, F)
+	ver(vistas.size() >= 6 and is_equal_approx(c.rayo, 10.0), "pasa por todas las frases y llega al tope: %s %.1f" % [vistas.keys(), c.rayo])
+	while c.la_frase()[c.indice][1] != 0 or c.frase != 7: nota_bien(c, F)
+	nota_bien(c, V) ; ver(c.cadena == [F, V] and c.figura == -1, "otra tecla en el pulso se mezcla")
+	while c.la_frase()[c.indice][1] != 0: nota_bien(c, V)
+	c.tiempo = (c.la_frase()[c.indice][0] - 0.1) * c.periodo(); await esperar(0.12); await foto("v_largo")
+	m.global_position = Vector3(0, 0, 5); await esperar(0.1); ver(is_instance_valid(m._chorro) and m._chorro._largo > corto * 1.8, "llega más lejos: %.1f" % m._chorro._largo)
+	var r: float = c.rayo; c._errados = 0; c.tiempo = (c.la_frase()[c.indice][0] - 0.4) * c.periodo(); c.presionar(F); ver(c.rayo < r and c.activo(), "a destiempo se achica")
+	while c.la_frase()[c.indice][1] != 0: nota_bien(c, V)
+	nota_bien(c, F); c.tiempo = c.la_frase()[c.indice][0] * c.periodo(); c.lanzar(); ver(not c.activo() and c.rayo == 0.0, "el clic lo descarga"); await foto("v_descarga"); await esperar(0.1); ver(not is_instance_valid(m._chorro), "y se apaga")
+	c.presionar(F); for i in 3: c.avanzar(c.periodo() * 1.3)
+	ver(not c.activo(), "tres errores seguidos y explota")
 	print("fallas: ", fallas); quit()

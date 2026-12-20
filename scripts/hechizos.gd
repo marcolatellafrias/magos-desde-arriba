@@ -30,6 +30,9 @@ func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: 
 	var golpes := Poderes.golpes(cadena)
 	var forma: int = cadena[0]
 	var dir := _plano(mira - mago.global_position, -mago.global_basis.z)
+	if modo == Poderes.RAYO_SEGUIDO:
+		impacto(mago.punta_del_rayo(), Golpe.con(cadena, potencia), mago.quien, hechizo, dir)
+		return
 	if modo == Poderes.MANTENIDO:
 		_apagar_sostenido(mago, cadena, factor, dir, hechizo)
 		return

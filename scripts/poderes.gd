@@ -10,7 +10,7 @@ extends RefCounted
 ## El ESPÍRITU va aparte: sólo puede ir primero, y los ataques que le siguen le encienden la espada.
 
 enum { FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, ECO, PORTAL, HIELO, TIEMPO, VIDA, LUZ, PLANTA, NECROMANCIA, ESPIRITU }
-enum { TOQUE, MANTENIDO, RAYO_SOLO, RAYO_PULSO }  # el modo de la cadena: con qué variante empezó
+enum { TOQUE, MANTENIDO, RAYO_SEGUIDO }  # el modo de la cadena: con qué variante empezó
 const CANTIDAD := 14
 const ATAQUES := [FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, LUZ, PLANTA]
 const AYUDAS := [ECO, PORTAL, HIELO, TIEMPO, VIDA, NECROMANCIA]
@@ -22,13 +22,13 @@ const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "P
 const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae y electrocuta", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive", "haz que barre", "raíces que agarran", "levanta a los muertos", "soldado fantasma"]
 ## Las que hay además de la de siempre, que es TOQUE. Una nueva se agrega acá.
 const VARIANTES := {
-	FUEGO: {MANTENIDO: "anillo que gira", RAYO_SOLO: "rayo que crece solo", RAYO_PULSO: "rayo a ritmo"},
+	FUEGO: {MANTENIDO: "anillo que gira", RAYO_SEGUIDO: "rayo: seguile el ritmo"},
 	VIDA: {MANTENIDO: "cura alrededor"}}
 const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "un doble más", "más duran", "más ancha", "más dura", "más vida", "encandila", "deja clavado", "un muerto más", "más grande"]
 ## Lo que cada ataque le suma a un soldado.
 const AL_ESPIRITU := {FUEGO: "espada que quema", VIENTO: "más rápido", TELEQUINESIS: "ataca donde apuntás", RAYO: "su golpe salta", PIEDRA: "más duro y pesado", LUZ: "su golpe encandila", PLANTA: "su golpe deja clavado"}
 const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared", "tiempo", "vida", "haz", "raíces", "muertos", "soldado"]
-const FORMA_VARIANTE := {FUEGO: {MANTENIDO: "anillo", RAYO_SOLO: "rayo", RAYO_PULSO: "rayo"}, VIDA: {MANTENIDO: "cura alrededor"}}
+const FORMA_VARIANTE := {FUEGO: {MANTENIDO: "anillo", RAYO_SEGUIDO: "rayo"}, VIDA: {MANTENIDO: "cura alrededor"}}
 const EFECTO := {FUEGO: "quema", VIENTO: "veloz", TELEQUINESIS: "dobla", RAYO: "salta", PIEDRA: "pesa", LUZ: "encandila", PLANTA: "clava"}
 const COLORES := [
 	Color(1.0, 0.42, 0.1), Color(0.65, 1.0, 0.85), Color(0.75, 0.4, 1.0),
@@ -68,10 +68,6 @@ static func modos(p: int) -> Array:
 
 static func dice(p: int, modo: int) -> String:
 	return SOLO[p] if modo == TOQUE else VARIANTES[p][modo]
-
-
-static func es_rayo(modo: int) -> bool:
-	return modo == RAYO_SOLO or modo == RAYO_PULSO
 
 
 ## Parte la cadena en golpes. Lo que se sostiene es uno solo.

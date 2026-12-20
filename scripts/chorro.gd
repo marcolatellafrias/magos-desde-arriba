@@ -1,10 +1,12 @@
 class_name Chorro
 extends Haz
-## El rayo que se mantiene. Vive de la cadena, como el anillo: mientras el conjuro tenga `rayo`,
-## está. Cuanta más fuerza, más grueso, más largo y más lento para girar, y te empuja para atrás.
+## El rayo que se alimenta tocando. Vive de la cadena, como el anillo: mientras el conjuro tenga
+## `rayo`, está. Cada nota es un empujón que lo recorre. Con la fuerza se hace más grueso y más
+## largo, gira más lento y te empuja para atrás.
 
 var mago: Mago
 var fuerza := 1.0
+var pulso := 0.0  # 1 recién tocada una nota; negativo, recién errada
 var _cadena: Array = []
 
 
@@ -16,6 +18,7 @@ func prender(m: Mago, cadena: Array, antes: Variant) -> void:
 	dir = antes if antes != null else ((m.mira - m.global_position) * Vector3(1, 0, 1)).normalized()
 	if dir == Vector3.ZERO:
 		dir = -m.global_basis.z
+	_largo = alcance(fuerza)
 	armar()
 	_punta.add_child(Efectos.estela(golpe.forma, 0.5, 20))
 	var boca := Efectos.estela(golpe.forma, 0.2, 16)
@@ -33,10 +36,11 @@ func _physics_process(delta: float) -> void:
 	fuerza = lerpf(fuerza, mago.conjuro.rayo, minf(1.0, 8.0 * delta))
 	golpe.potencia = fuerza
 	golpe.fuerza = fuerza
-	_radio = 0.1 + 0.075 * fuerza
-	_alcance = minf(LARGO, 4.0 + 2.2 * fuerza)
+	pulso = move_toward(pulso, 0.0, 2.6 * delta)
+	_radio = (0.1 + 0.07 * fuerza) * (1.0 + 0.8 * pulso if pulso >= 0.0 else randf_range(0.2, 0.7))
+	_alcance = alcance(fuerza) * (1.0 + 0.08 * maxf(0.0, pulso))
 	_luz.light_energy = 1.5 + 0.5 * fuerza
-	_punta.scale = Vector3.ONE * (0.5 + 0.12 * fuerza)
+	_punta.scale = Vector3.ONE * (0.5 + 0.12 * fuerza) * (1.0 + 0.5 * maxf(0.0, pulso))
 	super(delta)
 	if mago.es_mio and fuerza > 3.0 and mago.empuje.length() < 0.35 * fuerza:
 		mago.empuje -= dir * (22.0 + 3.0 * fuerza) * delta
@@ -44,12 +48,21 @@ func _physics_process(delta: float) -> void:
 			mago.destino = mago.global_position
 
 
+## Empieza a media distancia y llega a casi toda la arena.
+static func alcance(f: float) -> float:
+	return 6.0 + 1.3 * (f - 1.0)
+
+
+func punta() -> Vector3:
+	return _punta.global_position
+
+
 func _gira() -> float:
 	return (4.5 + 1.2 * golpe.mod(Poderes.TELEQUINESIS) + 0.4 * golpe.mod(Poderes.VIENTO)) / (1.0 + 0.3 * fuerza)
 
 
 func _por_latido() -> float:
-	return 14.0 * pow(fuerza, 1.1) * mago.conjuro.aumento * (1.0 + 0.3 * golpe.mod(Poderes.PIEDRA)) * LATIDO
+	return (10.0 + 14.0 * maxf(0.0, pulso)) * pow(fuerza, 1.1) * mago.conjuro.aumento * (1.0 + 0.3 * golpe.mod(Poderes.PIEDRA)) * LATIDO
 
 
 func _empujon() -> float:

@@ -119,7 +119,7 @@ func _draw() -> void:
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
-			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene cuatro, Vida dos",
+			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene tres, Vida dos",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
 			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
@@ -268,14 +268,17 @@ func _poderes(c: Conjuro) -> void:
 				var f := Vector2(caja.end.x - 16, caja.end.y - 14)
 				draw_colored_polygon(PackedVector2Array([f + Vector2(-6, 4), f + Vector2(6, 4), f + Vector2(0, -4)]), Color(1, 1, 1, 0.6))
 		elif c.rayo > 0.0 and p == c.cadena[0]:
-			notas = [[0.0, Conjuro.EMPUJAR]] if c.modo == Poderes.RAYO_PULSO else [[0.0, Conjuro.TOCAR], [2.0, Conjuro.SOLTAR]]
+			notas = [[0.0, Conjuro.TOCAR]]
 		var largo := 0.0
 		for n: Array in notas:
 			largo = maxf(largo, n[0])
 		escribir(self, caja.position + Vector2(ancho - 24 - largo * 26.0, 24), notas, toca)
 		_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
 	_lugares(c, Vector2(medio, y - 19))
-	_cadenas(c, Vector2(medio, y - 66))
+	if c.rayo > 0.0:
+		_frase(c, Vector2(medio, y - 66))
+	else:
+		_cadenas(c, Vector2(medio, y - 66))
 	_menu(c)
 	if c.racha > 0:
 		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
@@ -304,7 +307,7 @@ func _que_haria(c: Conjuro, p: int) -> String:
 	if cadena.is_empty():
 		return Poderes.dice(p, c.variante(p))
 	if c.rayo > 0.0 and p == cadena[0]:
-		return "clic al pulso: más fuerte" if c.modo == Poderes.RAYO_PULSO else "soltala antes de que explote"
+		return "a ritmo: más fuerte"
 	if not Poderes.se_mezcla(cadena, p):
 		return "no se mezcla"
 	if c.modo == Poderes.MANTENIDO and p == cadena[0]:
@@ -383,6 +386,29 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 		x += anchos[gi] + APARTE
 
 
+## La frase que pide el rayo, entera, con una línea que la recorre. Lo tocado queda lleno.
+func _frase(c: Conjuro, medio: Vector2) -> void:
+	const PASO := 62.0
+	var color: Color = Poderes.COLORES[c.cadena[0]]
+	var fondo := Rect2(medio.x - PASO * 2.0 - 8, medio.y - 46, PASO * 4.0 + 16, 72)
+	draw_rect(fondo, Color(0.05, 0.05, 0.09, 0.78))
+	draw_rect(fondo, color.lerp(ROJO, c.calor()), false, 2.0)
+	_texto(fondo.position + Vector2(12, 18), Poderes.leer(c.cadena, c.modo, roundi(c.rayo)), 14, Color(1, 1, 1, 0.95))
+	_texto(Vector2(fondo.end.x - 104, fondo.position.y + 18), "clic: descargar", 13, Color(1, 1, 1, 0.6))
+	var x0 := fondo.position.x + 30.0
+	var notas := c.la_frase()
+	for i in notas.size():
+		var p := Vector2(x0 + notas[i][0] * PASO, medio.y + 2)
+		var lleno := i < c.indice
+		if notas[i][1] == Conjuro.SOLTAR:
+			draw_line(Vector2(x0 + notas[i - 1][0] * PASO, p.y), p, color if lleno else Color(color, 0.55), 8.0)
+		if notas[i][1] == Conjuro.TOCAR:
+			draw_circle(p, 9.0, color if lleno else Color(0.07, 0.07, 0.12))
+			draw_arc(p, 9.0, 0, TAU, 24, Color(color.lightened(0.2), 1.0 if i == c.indice else 0.7), 2.5, true)
+	var va := clampf(c.tiempo / c.periodo(), -0.3, 3.6)
+	draw_line(Vector2(x0 + va * PASO, medio.y - 14), Vector2(x0 + va * PASO, medio.y + 18), Color.WHITE, 2.0)
+
+
 ## Cuántas notas después de la primera tiene ese eslabón.
 func _notas(c: Conjuro, k: int, p: int) -> int:
 	return c.notas_de(k, p).size()
@@ -397,16 +423,13 @@ func _marco(x0: float, x1: float, y: float, r: float, color: Color, grueso: floa
 		draw_line(Vector2(x0, y + r), Vector2(x1, y + r), color, grueso, true)
 
 
-## Un ritmo escrito en `lienzo`, desde `inicio`: punto = tocar, barra = mantener, anillo = clic.
+## Un ritmo escrito en `lienzo`, desde `inicio`: punto = tocar, barra = mantener.
 func escribir(lienzo: CanvasItem, inicio: Vector2, notas: Array, va := -1, paso := 26.0, claro := 1.0) -> void:
 	for i in notas.size():
 		var donde := inicio + Vector2(notas[i][0] * paso, 0)
 		var color := Color(1, 1, 1, claro * (1.0 if i <= va else 0.7))
 		if notas[i][1] == Conjuro.SOLTAR:
 			lienzo.draw_line(inicio + Vector2(notas[i - 1][0] * paso, 0), donde, color, 6.0)
-		elif notas[i][1] == Conjuro.EMPUJAR:
-			lienzo.draw_circle(donde, 6.5, Color(0.07, 0.07, 0.12))
-			lienzo.draw_arc(donde, 5.0, 0, TAU, 20, color, 2.0, true)
 		elif i + 1 == notas.size() or notas[i + 1][1] == Conjuro.TOCAR:  # la que se mantiene es sólo barra
 			lienzo.draw_circle(donde, 4.5, color)
 
