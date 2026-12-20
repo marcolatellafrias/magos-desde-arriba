@@ -26,6 +26,7 @@ var _forro: Color
 var _ribete: Color
 var _pelo: Color
 var _aspecto: Dictionary = ASPECTOS[0]
+var _ropa := []
 var cadenas := 0
 var sosten := 0.0  # segundos que queda en el aire después de lanzar
 var telas: Array[Tela] = []
@@ -295,6 +296,43 @@ func tiznar(color: Color) -> void:
 func equipar(cual: int, gemas: Array) -> void:
 	_baston.armar(cual, gemas)
 	_cubierto = false  # las mallas nuevas no tienen la capa
+
+
+## Se cambia la túnica (con la capa y el gorro) y las botas. La de siempre es la de su aspecto.
+func vestir_ropa(ropa: Array) -> void:
+	if ropa.size() < 2 or ropa == _ropa or not Items.TIPOS.has(ropa[0]) or not Items.TIPOS.has(ropa[1]):
+		return
+	_ropa = ropa.duplicate()
+	var t: Dictionary = Items.TIPOS[ropa[0]]
+	var tunica: Color = t.color if t.has("capa") else _aspecto.tunica
+	var capa: Color = t.get("capa", _aspecto.capa)
+	var botas: Color = Items.TIPOS[ropa[1]].color
+	var cambia := [[_aspecto.tunica, tunica], [_aspecto.tunica.lightened(0.1), tunica.lightened(0.1)], [_aspecto.tunica.lightened(0.2), tunica.lightened(0.2)], [_aspecto.capa, capa]]
+	for m: MeshInstance3D in _mallas():
+		if m.mesh is ArrayMesh and not _baston.is_ancestor_of(m):
+			var es_bota: bool = _rodillas.any(func(r: Node3D) -> bool: return r.is_ancestor_of(m))
+			_recolorar(m, [[CUERO, botas], [CUERO.lightened(0.15), botas.lightened(0.15)]] if es_bota else cambia)
+	telas[0].pintar(tunica)
+	telas[1].pintar(capa)
+
+
+## Cambia unos colores por otros en la malla. Parte siempre de los originales.
+func _recolorar(m: MeshInstance3D, cambia: Array) -> void:
+	var datos := m.mesh.surface_get_arrays(0)
+	if datos[Mesh.ARRAY_COLOR] == null:
+		return
+	if not m.has_meta("colores"):
+		m.set_meta("colores", datos[Mesh.ARRAY_COLOR])
+	var colores: PackedColorArray = m.get_meta("colores").duplicate()
+	for i in colores.size():
+		for par: Array in cambia:
+			if absf(colores[i].r - par[0].r) + absf(colores[i].g - par[0].g) + absf(colores[i].b - par[0].b) < 0.02:
+				colores[i] = par[1]
+				break
+	datos[Mesh.ARRAY_COLOR] = colores
+	var malla := ArrayMesh.new()
+	malla.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, datos)
+	m.mesh = malla
 
 
 func _apagar() -> void:

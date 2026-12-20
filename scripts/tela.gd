@@ -108,6 +108,10 @@ func soplar(impulso: Vector3) -> void:
 	_golpe += impulso
 
 
+func pintar(color: Color) -> void:
+	_mat.set_shader_parameter("color", color)
+
+
 func tiznar(color: Color) -> void:
 	_mat.set_shader_parameter("manto", color.srgb_to_linear())
 

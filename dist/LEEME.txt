@@ -21,7 +21,10 @@ Controles
   Clic derecho      caminar
   Enter             empezar o cortar las rondas de bichos
   Q W E R           las gemas de tu bastón, una por tecla (hay una sola de cada elemento)
-  Tab               inventario: elegir bastón, poner y sacar gemas
+  Tab               cambiar las gemas del bastón
+  I                 inventario: lo puesto y la mochila
+  1 a 6             tomar o tirar una poción
+  Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
   Clic izquierdo    lanzar hacia el cursor
   F1                esconder el panel de la partida
   Esc               menú: volumen, temblor, pantalla completa, salir
@@ -63,6 +66,16 @@ Las ayudas (no se mezclan; qué hace, encadenar más)
   Necromancia  levanta a los muertos cerca del cursor                uno más por cadena
   Vida, manteniendo: cura a todos los que estén cerca, y de a poco revive.
   Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son para vos.
+
+Cofres, pociones y herrería
+  Hay cuatro cofres en las esquinas. Al abrirlos, lo de adentro salta al piso, y al rato se vuelven a llenar.
+  Los bichos también dejan cosas.
+  En el inventario (I) las cosas se arrastran; si las soltás afuera, quedan en el piso y las puede juntar otro.
+  Clic derecho: ponerse algo o tomarlo. Con el mouse encima sale la tarjeta, que dice qué hace.
+  En el caldero se hacen pociones, y en el yunque, bastones, anillos y mejoras para el bastón que llevás.
+  Los dos tienen el mismo minijuego: cada ingrediente tiene su ritmo y se tocan uno atrás del otro, con
+  espacio o clic. Cuanto mejor lo hacés, mejor sale. Si sale muy mal, se pierde todo y te explota.
+  Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
 
 Las rondas
   Con Enter vienen los bichos; otra vez Enter las corta.

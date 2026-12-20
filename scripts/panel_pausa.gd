@@ -73,6 +73,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if visible:
 		cerrar()
+	elif Juego.actual.taller.visible:
+		Juego.actual.taller.cerrar()
+	elif Juego.actual.mochila.visible:
+		Juego.actual.mochila.hide()
 	elif Juego.actual.inventario.visible:
 		Juego.actual.inventario.hide()
 	else:

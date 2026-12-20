@@ -77,9 +77,9 @@ func correr() -> void:
 	ver(not m.muerto and m.global_position.distance_to(j.ALTAR) < 4, "el aprendiz me lleva al altar")
 	j.oleadas.alternar(); await esperar(0.4)
 	# bastón y gemas
-	var inv = j.inventario; var M = load("res://scripts/mago.gd")
-	inv._empunar(0); ver(M.gemas == [0], "la ramita lleva una: %s" % [M.gemas])
-	inv._empunar(3); ver(M.gemas == [0, -1, -1, -1], "el antiguo, cuatro"); inv._poner(1); inv._poner(9); inv._poner(3)
+	var inv = j.inventario; var M = load("res://scripts/mago.gd"); var B = load("res://scripts/mochila.gd")
+	B.vestir({"t": "baston0", "n": 1}); ver(M.gemas == [0], "la ramita lleva una: %s" % [M.gemas])
+	B.vestir({"t": "baston3", "n": 1}); ver(M.gemas == [0, -1, -1, -1], "el antiguo, cuatro"); inv._poner(1); inv._poner(9); inv._poner(3)
 	ver(M.gemas == [0, 1, 9, 3], "se llenan: %s" % [M.gemas]); inv._poner(4); ver(M.gemas == [0, 1, 9, 3], "no entra otra")
 	inv.visible = true; await foto("k_inventario"); inv._sacar(1); ver(M.gemas == [0, -1, 9, 3], "se sacan"); inv.visible = false
 	m.global_position = Vector3(0, 0, 0); m.destino = m.global_position; j.cursor_forzado = Vector3(3, 0, 4); await esperar(0.6); await cerca("k_baston"); await foto("k_hueco")

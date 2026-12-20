@@ -1,0 +1,173 @@
+class_name Mochila
+## Lo que llevo encima: lo puesto y la cuadrícula. Es de esta máquina; a los demás les llega sólo
+## cómo me veo (`ropa`) y el bastón. Dura mientras el juego esté abierto.
+
+const COLUMNAS := 8
+const FILAS := 5
+
+static var puesto := {"baston": {"t": "baston2", "n": 1}, "tunica": {"t": "tunica0", "n": 1}, "botas": {"t": "botas0", "n": 1}, "anillo": {}, "collar": {}}
+## Cada cosa guardada: {"item", "x", "y"}. Arranca con algo para probar las dos estaciones.
+static var guardado: Array[Dictionary] = []
+static var _empezo := false
+
+
+static func empezar() -> void:
+	if _empezo:
+		return
+	_empezo = true
+	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 1, 2)]:
+		agregar(i)
+
+
+static func ropa() -> Array:
+	return [puesto.tunica.get("t", "tunica0"), puesto.botas.get("t", "botas0")]
+
+
+# --- La cuadrícula -----------------------------------------------------------
+
+static func en(x: int, y: int) -> Dictionary:
+	for g in guardado:
+		if Rect2i(Vector2i(g.x, g.y), Items.tamano(g.item.t)).has_point(Vector2i(x, y)):
+			return g
+	return {}
+
+
+static func entra(tipo: String, x: int, y: int) -> bool:
+	var r := Rect2i(Vector2i(x, y), Items.tamano(tipo))
+	if not Rect2i(0, 0, COLUMNAS, FILAS).encloses(r):
+		return false
+	return guardado.all(func(g: Dictionary) -> bool: return not r.intersects(Rect2i(Vector2i(g.x, g.y), Items.tamano(g.item.t))))
+
+
+static func lugar_para(tipo: String) -> Vector2i:
+	for y in FILAS:
+		for x in COLUMNAS:
+			if entra(tipo, x, y):
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+static func hay_lugar(item: Dictionary) -> bool:
+	return lugar_para(item.t).x >= 0 or guardado.any(func(g: Dictionary) -> bool: return Items.se_apila(g.item, item) and g.item.n + item.n <= Items.PILA)
+
+
+## Lo guarda donde entre: primero, con los iguales.
+static func agregar(item: Dictionary) -> bool:
+	for g in guardado:
+		if Items.se_apila(g.item, item) and g.item.n + item.n <= Items.PILA:
+			g.item.n += item.n
+			return true
+	var l := lugar_para(item.t)
+	if l.x < 0:
+		return false
+	guardado.append({"item": item.duplicate(), "x": l.x, "y": l.y})
+	return true
+
+
+## Lo deja en ese casillero. Si ahí hay uno igual, los junta.
+static func poner_en(item: Dictionary, x: int, y: int) -> bool:
+	var hay := en(x, y)
+	if not hay.is_empty() and Items.se_apila(hay.item, item) and hay.item.n + item.n <= Items.PILA:
+		hay.item.n += item.n
+		return true
+	if not entra(item.t, x, y):
+		return false
+	guardado.append({"item": item, "x": x, "y": y})
+	return true
+
+
+static func sacar(g: Dictionary) -> void:
+	for i in guardado.size():
+		if is_same(guardado[i], g):
+			guardado.remove_at(i)
+			return
+
+
+static func cuantos(tipo: String) -> int:
+	var n := 0
+	for g in guardado:
+		if g.item.t == tipo:
+			n += g.item.n
+	return n
+
+
+static func alcanza(lleva: Dictionary) -> bool:
+	return lleva.keys().all(func(t: String) -> bool: return cuantos(t) >= lleva[t])
+
+
+static func gastar(lleva: Dictionary) -> bool:
+	if not alcanza(lleva):
+		return false
+	for t: String in lleva:
+		for i: int in lleva[t]:
+			for g in guardado:
+				if g.item.t == t:
+					gastar_uno(g)
+					break
+	return true
+
+
+static func gastar_uno(g: Dictionary) -> void:
+	g.item.n -= 1
+	if g.item.n <= 0:
+		sacar(g)
+
+
+## La mejor que tengo de esa poción.
+static func pocion(tipo: String) -> Dictionary:
+	var mejor := {}
+	for g in guardado:
+		if g.item.t == tipo and (mejor.is_empty() or g.item.q > mejor.item.q):
+			mejor = g
+	return mejor
+
+
+# --- Lo puesto ---------------------------------------------------------------
+
+## Se lo pone y devuelve lo que tenía antes ({} si nada).
+static func vestir(item: Dictionary) -> Dictionary:
+	var lugar: String = Items.LUGARES[Items.de(item).clase]
+	var antes: Dictionary = puesto[lugar]
+	puesto[lugar] = item
+	avisar()
+	return antes
+
+
+## Los demás ven qué bastón llevo y cómo estoy vestido. Las gemas que no entran vuelven a la bolsa.
+static func avisar() -> void:
+	var cual: int = Items.de(puesto.baston).cual
+	var entran := Baston.entran(cual)
+	var g := Mago.gemas.duplicate()
+	if g.size() > entran:
+		g = g.filter(func(p: int) -> bool: return p != -1).slice(0, entran)
+	while g.size() < entran:
+		g.append(-1)
+	Red.elegir(g, cual, ropa())
+
+
+static func _dato(cual: String, si_no: Variant) -> Array:
+	var res := []
+	for i: Dictionary in puesto.values():
+		if not i.is_empty() and Items.de(i).has(cual):
+			res.append(Items.de(i)[cual])
+	return res if not res.is_empty() else [si_no]
+
+
+static func factor(cual: String) -> float:
+	var f := 1.0
+	for x: float in _dato(cual, 1.0):
+		f *= x
+	return f
+
+
+static func tiene(cual: String) -> bool:
+	return _dato(cual, false)[0] is float or _dato(cual, false)[0] == true
+
+
+## Cuánto más pega un hechizo que empieza con ese elemento.
+static func potencia(elemento: int) -> float:
+	var f: float = 1.0 + 0.08 * puesto.baston.get("m", 0)
+	for i: Dictionary in puesto.values():
+		if not i.is_empty() and Items.de(i).has("potencia") and Items.de(i).get("elemento", elemento) == elemento:
+			f *= Items.de(i).potencia
+	return f

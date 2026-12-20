@@ -16,6 +16,13 @@ var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
 var inventario: PanelInventario
 var pausa: PanelPausa
+var mochila: PanelMochila
+var taller: PanelTaller
+var cofres: Array[Cofre] = []
+var tirados := {}  # número -> Tirado: los ítems del piso
+var mirado: Usable  # sobre qué está el cursor
+var _derecho := false  # el clic derecho apretado es para caminar: no cayó en una ventana ni en algo que se usa
+var _voy_a: Usable  # lo voy a usar cuando llegue
 var restos := {}  # número -> un muerto que se puede levantar: tipo, nivel, dónde, hasta cuándo
 var _muertes := 0
 var bajas := {}  # jugador -> a cuántos mató
@@ -39,6 +46,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	if get_tree().get_script() == null:  # las pruebas no usan lo que eligió el jugador
 		Opciones.leer()
+	Mochila.empezar()
 	_ambiente()
 	_nivel()
 	sonidos = Sonidos.new()
@@ -81,6 +89,11 @@ func _ready() -> void:
 	panel.visible = Red.jugadores.size() < 2
 	inventario = PanelInventario.new()
 	capa.add_child(inventario)
+	mochila = PanelMochila.new()
+	mochila.hide()
+	capa.add_child(mochila)
+	taller = PanelTaller.new()
+	capa.add_child(taller)
 	pausa = PanelPausa.new()
 	capa.add_child(pausa)
 	# La primera vez que se abre el juego, se elige la gemas.
@@ -99,6 +112,96 @@ func _ready() -> void:
 		caja.position = donde
 		add_child(caja)
 		registrar(caja, cosas.size() + 1)
+
+
+# --- Cofres, ítems en el piso y estaciones -------------------------------------
+
+func _lugares_de_uso() -> void:
+	for donde: Vector3 in [Vector3(-12.5, 0, -12), Vector3(12.5, 0, -12), Vector3(-12.5, 0, 12.5), Vector3(12.5, 0, 12.5)]:
+		var c := Cofre.new()
+		c.indice = cofres.size()
+		c.position = donde
+		c.rotation.y = -signf(donde.x) * 0.5
+		cofres.append(c)
+		add_child(c)
+	for q: Array in [["caldero", Vector3(-12.5, 0, 2)], ["yunque", Vector3(12.5, 0, 2)]]:
+		var e := Estacion.new()
+		e.cual = q[0]
+		e.position = q[1]
+		add_child(e)
+
+
+## Lo que cambia el mundo lo decide el que manda: se le pide.
+func pedir(que: String, datos: Array) -> void:
+	if Red.manda():
+		atender(Red.yo(), que, datos)
+	else:
+		Red.contar("pide", [mago.conjuro.foto(), que, datos])
+
+
+func atender(quien: int, que: String, d: Array) -> void:
+	match que:
+		"abre":
+			if cofres[d[0]].abierto:
+				return
+			Red.mundo("cofre", [d[0], true])
+			var c := cofres[d[0]]
+			var cosas_de_adentro := Items.botin()
+			for i in cosas_de_adentro.size():
+				# En abanico, para el lado del centro de la arena.
+				var a := atan2(-c.position.x, -c.position.z) + (i - (cosas_de_adentro.size() - 1) / 2.0) * 0.55
+				_cae(cosas_de_adentro[i], c.position + Vector3.UP * 0.5, c.position + Vector3(sin(a), 0, cos(a)) * (1.9 + 0.5 * (i % 2)))
+		"toma":
+			if tirados.has(d[0]):
+				Red.mundo("tomado", [d[0], quien])
+		"tira":
+			if Items.vale(d[0]):
+				_cae(d[0], d[1], d[2])
+		"revive":
+			if magos.has(d[0]):
+				var m: Mago = magos[d[0]]
+				Red.mundo("revive", [d[0], d[1] * (0.5 if m.nivel == Muertes.DESMEMBRADO else 1.0)])
+
+
+func _cae(item: Dictionary, desde: Vector3, hasta: Vector3) -> void:
+	if tirados.size() >= 60:  # el más viejo se pierde
+		Red.mundo("tomado", [tirados.keys()[0], 0])
+	var l := LADO / 2.0 - 2.6
+	Red.mundo("cae", [Red.nuevo_id(), item, desde, Vector3(clampf(hasta.x, -l, l), 0, clampf(hasta.z, -l, l))])
+
+
+## Lo dejo en el piso: donde lo solté, si no es muy lejos.
+func tirar_item(item: Dictionary, donde: Variant = null) -> void:
+	var aca := mago.global_position * Vector3(1, 0, 1)
+	var alli: Vector3 = donde if donde != null else aca - mago.global_basis.z * 1.5
+	pedir("tira", [item, aca + Vector3.UP, aca + (alli - aca).limit_length(5.0)])
+
+
+## Lo que se puede usar donde está el cursor.
+func _usable_en(punto: Vector3) -> Usable:
+	var mejor: Usable = null
+	var menos := 1.0
+	for u: Usable in Puesto.todos("usable"):
+		# Lo alto tapa el piso de atrás: el cursor cae un poco más lejos.
+		var lejos := (u.global_position + Vector3(0, 0, -0.35)).distance_to(punto) / u.blanco
+		if u.se_puede() and lejos < menos:
+			menos = lejos
+			mejor = u
+	return mejor
+
+
+func _ir_a_usar() -> void:
+	if not is_instance_valid(_voy_a) or not _voy_a.se_puede() or mago.muerto:
+		_voy_a = null
+		return
+	var hasta := (_voy_a.global_position - mago.global_position) * Vector3(1, 0, 1)
+	if hasta.length() > _voy_a.alcance:
+		mago.destino = mago.global_position + hasta.normalized() * (hasta.length() - _voy_a.alcance + 0.3)
+	elif not mago.conjuro.activo():
+		mago.destino = mago.global_position
+		var u := _voy_a
+		_voy_a = null
+		u.usar()
 
 
 # --- El aprendiz, para cuando juego solo --------------------------------------
@@ -271,6 +374,25 @@ func lugar_resto(k: int) -> Vector3:
 ## Lo que decide el que manda y pasa en todas las máquinas.
 func pasar(que: String, d: Array) -> void:
 	match que:
+		"cofre":  # cuál, si se abre
+			cofres[d[0]].poner(d[1])
+		"cae":  # número, ítem, de dónde, adónde
+			var t := Tirado.new()
+			t.armar(d[0], d[1], d[2], d[3])
+			tirados[d[0]] = t
+			add_child(t)
+		"tomado":  # cuál, quién (0: nadie)
+			var t: Tirado = tirados.get(d[0])
+			if t == null:
+				return
+			tirados.erase(d[0])
+			if d[1] == Red.yo():
+				if Mochila.agregar(t.item):
+					hud.decir("+ " + t.titulo, Color(1, 0.9, 0.6))
+					sonidos.tocar("chof", 1.4, -6.0)
+				else:
+					tirar_item(t.item)
+			t.queue_free()
 		"explota":  # dónde, cadena, potencia, radio, de quién, qué hechizo
 			_sacar_orbe(d[5])
 			var cadena := Array(d[1])
@@ -394,6 +516,11 @@ func pasar(que: String, d: Array) -> void:
 		"dummy_muere":
 			dummies[d[0]].morir(d[1], d[2], d[3], d[4])
 			_anotar_resto(dummies[d[0]], d[3])
+			if Red.manda() and dummies[d[0]] is Enemigo and dummies[d[0]].bando == 0:
+				var deja := Items.de_bicho((dummies[d[0]] as Enemigo).tipo)
+				if not deja.is_empty():
+					var ahi := dummies[d[0]].global_position * Vector3(1, 0, 1)
+					_cae(deja, ahi + Vector3.UP, ahi + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 		"dummy_vuelve":
 			dummies[d[0]].volver()
 		"dummy_pierde":
@@ -454,6 +581,9 @@ func soltar_lo_que_no_aprieta() -> void:
 func _unhandled_input(evento: InputEvent) -> void:
 	if pausa.visible:
 		return
+	if taller.visible and evento is InputEventKey and not evento.echo and evento.physical_keycode == KEY_SPACE:
+		taller.tecla(evento.pressed)
+		return
 	if evento is InputEventKey and not evento.echo:
 		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
 		if lugar != -1:
@@ -466,6 +596,10 @@ func _unhandled_input(evento: InputEvent) -> void:
 			return
 		elif evento.physical_keycode == KEY_ENTER:
 			oleadas.alternar()
+		elif evento.physical_keycode == KEY_I:
+			mochila.visible = not mochila.visible
+		elif evento.physical_keycode >= KEY_1 and evento.physical_keycode < KEY_1 + Items.POCIONES.size():
+			mago.tomar(Mochila.pocion(Items.POCIONES[evento.physical_keycode - KEY_1]))
 		elif evento.physical_keycode == KEY_TAB:
 			inventario.visible = not inventario.visible
 		elif evento.physical_keycode == KEY_F1:
@@ -480,14 +614,29 @@ func _unhandled_input(evento: InputEvent) -> void:
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
 	elif evento is InputEventMouseButton and evento.pressed:
 		if evento.button_index == MOUSE_BUTTON_LEFT:
-			mago.apretar_lanzar()
+			if not mago.conjuro.activo() and mago.sosteniendo.is_empty() and _usable_en(cursor()) != null:
+				_voy_a = _usable_en(cursor())
+			else:
+				mago.apretar_lanzar()
 		elif evento.button_index == MOUSE_BUTTON_RIGHT:
 			_marca = 0.0
+			_voy_a = _usable_en(cursor()) if not mago.conjuro.activo() else null
+			_derecho = _voy_a == null
 
 
 func _process(delta: float) -> void:
 	_marca -= delta
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto and not pausa.visible:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_derecho = false
+	var antes := mirado
+	mirado = _usable_en(cursor())
+	if is_instance_valid(antes) and antes != mirado:
+		antes.marcado = 0.0
+	if mirado != null:
+		mirado.marcado = 1.0
+	if _voy_a != null:
+		_ir_a_usar()
+	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto and not pausa.visible and _derecho:
 		mago.destino = cursor()
 		if _marca <= 0.0:
 			_marca = 0.3
@@ -538,6 +687,7 @@ func _ambiente() -> void:
 
 
 func _nivel() -> void:
+	_lugares_de_uso()
 	_altar()
 	# Piso damero, para que se lea el movimiento.
 	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)

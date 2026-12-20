@@ -1,12 +1,11 @@
 class_name PanelInventario
 extends PanelContainer
-## El inventario: arriba, qué bastón llevás; en el medio, las gemas que le pusiste (Q, W, E, R); abajo,
-## todas las gemas. Hay una sola de cada una: la que tiene otro no se puede elegir. Tab lo abre y lo cierra.
+## Las gemas (Tab): arriba, las que le pusiste al bastón (Q, W, E, R); abajo, todas. El bastón se cambia
+## en el inventario (PanelMochila). Hay una sola de cada una: la que tiene otro no se puede elegir. Tab lo abre y lo cierra.
 
 const ANCHO := 162.0
 const ALTO := 112.0
 
-var _bastones: Array[Button] = []
 var _lugares: Array[Button] = []
 var _cartas: Array[Button] = []
 var _nota: Label
@@ -17,15 +16,6 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
-	_titulo(v, "Bastón")
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 10)
-	v.add_child(fila)
-	for i in Baston.LISTA.size():
-		var b := _boton(fila, Vector2(287, 62))
-		b.pressed.connect(_empunar.bind(i))
-		b.draw.connect(_dibujar_baston.bind(b, i))
-		_bastones.append(b)
 	_titulo(v, "Gemas puestas (tocá una para sacarla)")
 	var puestas := HBoxContainer.new()
 	puestas.add_theme_constant_override("separation", 10)
@@ -97,18 +87,6 @@ func _puedo() -> bool:
 	return not Juego.actual.mago.conjuro.activo()
 
 
-func _empunar(cual: int) -> void:
-	if not _puedo():
-		return
-	var entran := Baston.entran(cual)
-	var g := Mago.gemas.duplicate()
-	if g.size() > entran:  # las que no entran vuelven a la bolsa
-		g = g.filter(func(p: int) -> bool: return p != -1).slice(0, entran)
-	while g.size() < entran:
-		g.append(-1)
-	Red.elegir(g, cual)
-
-
 func _sacar(lugar: int) -> void:
 	if _puedo() and lugar < Mago.gemas.size():
 		var g := Mago.gemas.duplicate()
@@ -124,7 +102,7 @@ func _poner(p: int) -> void:
 		return
 	var libre := Mago.gemas.find(-1)
 	if libre == -1:
-		_nota.text = "No entran más gemas en este bastón: sacá una, o agarrá uno más grande."
+		_nota.text = "No entran más gemas en este bastón: sacá una, o conseguí uno más grande."
 		return
 	var g := Mago.gemas.duplicate()
 	g[libre] = p
@@ -133,9 +111,6 @@ func _poner(p: int) -> void:
 
 func _mostrar() -> void:
 	_nota.text = "Los ataques se mezclan entre ellos. Las ayudas, no: encadená la misma para que crezca."
-	for i in _bastones.size():
-		var mio := i == Mago.baston
-		_pintar(_bastones[i], Color(0.2, 0.16, 0.1) if mio else Color(0.09, 0.09, 0.13), Color(0.95, 0.78, 0.4) if mio else Color(0.3, 0.28, 0.3))
 	for i in _lugares.size():
 		_lugares[i].visible = i < Mago.gemas.size()
 		if not _lugares[i].visible:
@@ -154,18 +129,6 @@ func _mostrar() -> void:
 			_pintar(_cartas[p], Color(0.06, 0.06, 0.08), Color(0.2, 0.2, 0.24))
 		else:
 			_pintar(_cartas[p], color.darkened(0.7 if puesta else 0.88), color if puesta else color.darkened(0.5))
-
-
-func _dibujar_baston(b: Button, i: int) -> void:
-	var f := ThemeDB.fallback_font
-	b.draw_string(f, Vector2(14, 25), Baston.LISTA[i].nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
-	var n := Baston.entran(i)
-	b.draw_line(Vector2(14, 44), Vector2(20 + 26 * n, 44), (Baston.LISTA[i].madera as Color).lightened(0.15), 5.0)
-	for k in n:
-		var p := Mago.gemas[k] if i == Mago.baston and k < Mago.gemas.size() else -1
-		var donde := Vector2(28 + 26 * k, 44)
-		b.draw_circle(donde, 8.0, Poderes.COLORES[p] if p != -1 else Color(0.05, 0.05, 0.08))
-		b.draw_arc(donde, 8.5, 0, TAU, 20, Color(0.8, 0.75, 0.65), 1.5, true)
 
 
 func _dibujar(b: Button, p: int) -> void:

@@ -34,6 +34,9 @@ var _rumbo := Vector3.FORWARD
 var _anillo: Anillo
 var _aura: Aura
 var portador := 0  # quién lleva lo que quedó de mí al altar
+var prisa := 0.0  # segundos que le quedan de cada poción
+var furia := 0.0
+var _perdon := 0.0  # cuánto falta para que el collar vuelva a perdonar
 var bebe := 0.0  # segundos que le quedan de bebé
 var _corrido := Vector3.INF  # lo empujaron estando quieto: se queda donde lo dejen
 var _a_salvo := 0.0  # recién vuelto: no le pegan
@@ -90,6 +93,7 @@ func _equipar() -> void:
 		equipar(0, [Poderes.FUEGO])
 	elif Red.jugadores.has(quien):
 		equipar(Red.jugadores[quien].baston, Red.jugadores[quien].gemas)
+		vestir_ropa(Red.jugadores[quien].ropa)
 
 
 func _soy_yo() -> bool:
@@ -110,7 +114,55 @@ func decir(texto: String, color: Color, fuerza := 1) -> void:
 		Juego.actual.hud.decir(texto, color, fuerza)
 
 
+## Se toma una poción, o la tira. `g` es su lugar en la mochila.
+func tomar(g: Dictionary) -> void:
+	if muerto or g.is_empty():
+		return
+	var item: Dictionary = g.item
+	var cuanto: int = Items.de(item).valores[item.q - 1]
+	match item.t:
+		"curar":
+			curar(cuanto)
+		"prisa":
+			prisa = maxf(prisa, cuanto)
+		"fuerza":
+			furia = maxf(furia, cuanto)
+		"calma":
+			dar_tiempo(cuanto)
+		"bomba":
+			if conjuro.activo():
+				decir("Terminá el hechizo primero", Color(1, 0.7, 0.4))
+				return
+			var fuegos := []
+			fuegos.resize(cuanto)
+			fuegos.fill(Poderes.FUEGO)
+			_al_lanzar(fuegos, cuanto * 1.3, Conjuro.BIEN, false, Poderes.TOQUE)
+		"revivir":
+			var caido: Mago = null
+			for m: Mago in Juego.actual.magos.values():
+				if m.espera_vida and m.global_position.distance_to(global_position) < 3.5:
+					caido = m
+			if caido == null:
+				decir("Acercate a un caído", Color(1, 0.7, 0.4))
+				return
+			if caido.nivel == Muertes.DESINTEGRADO:
+				decir("No quedó cuerpo: llevalo al altar", Poderes.COLORES[Poderes.VIDA], 2)
+				return
+			Juego.actual.pedir("revive", [caido.quien, cuanto])
+	var tipo: String = item.t
+	Mochila.gastar_uno(g)
+	Red.contar("toma_pocion", [conjuro.foto(), tipo])
+	_se_tomo(tipo)
+
+
+func _se_tomo(tipo: String) -> void:
+	sonar("portal", 1.8, -6.0)
+	Juego.actual.efectos.chispas(global_position + Vector3.UP * 1.2, Items.TIPOS[tipo].color, 18, 4.0, 0.1, Vector3.UP)
+
+
 func empujar(impulso: Vector3) -> void:
+	if _soy_yo():
+		impulso *= Mochila.factor("empuje")
 	if es_mio:
 		if Vector2(destino.x - global_position.x, destino.z - global_position.z).length() < 0.3:
 			_corrido = destino
@@ -130,6 +182,10 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fue
 	if not es_mio:
 		return
 	_de = de
+	if _soy_yo():
+		dano *= Mochila.factor("defensa")
+		if Mochila.tiene("ignifuga"):
+			quema = 0.0
 	fuego = maxf(fuego, quema)
 	electrocutar(descarga)
 	ciego = maxf(ciego, ciega)
@@ -283,17 +339,21 @@ func _sufrir(delta: float) -> void:
 		tiempo_extra -= delta
 		if tiempo_extra <= 0.0:
 			conjuro.demorar(1.0)
+	prisa = maxf(0.0, prisa - delta)
+	furia = maxf(0.0, furia - delta)
+	_perdon -= delta
 	_revoleado -= delta
 	_calma += delta
+	var musgo := Mochila.factor("regenera") if _soy_yo() else 1.0
 	_templar(delta)
 	if fuego > 0.0:
 		fuego -= delta
 		_calma = 0.0
 		_perder_vida(4.0 * delta, Vector3.UP * 2.0, Poderes.FUEGO, 1.0)
-	elif _calma > CALMA and vida < VIDA_MAX and (not Juego.actual.oleadas.activa or Juego.actual.oleadas.calma > 0.0):
+	elif _calma > CALMA and vida < VIDA_MAX and (musgo > 1.0 or not Juego.actual.oleadas.activa or Juego.actual.oleadas.calma > 0.0):
 		# Se cura, y con cada cuarto le vuelve a crecer algo.
 		var antes := vida
-		vida = minf(VIDA_MAX, vida + CURA * delta)
+		vida = minf(VIDA_MAX, vida + CURA * musgo * (0.3 if Juego.actual.oleadas.activa and Juego.actual.oleadas.calma <= 0.0 else 1.0) * delta)
 		if ceilf(vida / 25.0) > ceilf(antes / 25.0) or vida == VIDA_MAX:
 			for cual: String in MIEMBROS:
 				if not tiene(cual):
@@ -374,6 +434,11 @@ func suceso(que: String, d: Array) -> void:
 			_caer(d[1], d[2], d[3], d[4])
 		"vuelve":
 			volver(d[1], d[2])
+		"pide":  # sólo lo atiende el que manda
+			if Red.manda():
+				Juego.actual.atender(quien, d[1], d[2])
+		"toma_pocion":
+			_se_tomo(d[1])
 		"rondas":  # el que manda las empieza o las corta
 			if Red.manda():
 				Juego.actual.oleadas.alternar()
@@ -548,6 +613,10 @@ func _moverse(delta: float) -> void:
 		var rapidez := RAPIDEZ * maxf(0.5, 1.0 - 0.09 * conjuro.cadena.size())
 		if bebe > 0.0:
 			rapidez *= 1.35
+		if prisa > 0.0:
+			rapidez *= 1.5
+		if _soy_yo():
+			rapidez *= Mochila.factor("rapidez")
 		if _alumbra > 0.0:
 			rapidez *= 0.5
 		rapidez *= [0.4, 0.7, 1.0][int(tiene("pierna_i")) + int(tiene("pierna_d"))]
@@ -625,6 +694,8 @@ func _al_lanzar(cadena: Array, potencia: float, calidad: int, abierta: bool, mod
 	_apuntar()
 	if bebe > 0.0:
 		potencia *= 0.5
+	if _soy_yo():
+		potencia *= Mochila.potencia(cadena[0]) * (1.5 if furia > 0.0 else 1.0)
 	_tirados += 1
 	var hechizo := quien * 100000 + _tirados
 	Red.contar("lanza", [conjuro.foto(), PackedInt32Array(cadena), potencia, calidad, abierta, mira, hechizo, modo])
@@ -649,6 +720,10 @@ func _tirar(cadena: Array, potencia: float, calidad: int, abierta: bool, adonde:
 ## La pifia crece con lo que tenías cargado: de un puf a tirarte al piso con el elemento encima,
 ## a matarte, y de siete para arriba, a no dejar nada.
 func _al_pifiar(cadena: Array, motivo: String) -> void:
+	if _soy_yo() and cadena.size() > 1 and _perdon <= 0.0 and Mochila.tiene("perdona"):
+		_perdon = Mochila.factor("perdona")
+		cadena = cadena.slice(0, 1)
+		motivo = "El collar te perdonó"
 	if es_mio:
 		Red.contar("pifia", [conjuro.foto(), PackedInt32Array(cadena)])
 	var j := Juego.actual

@@ -28,7 +28,10 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 Clic derecho      caminar
 Enter             empezar o cortar las rondas de bichos
 Q W E R           las gemas de tu bastón, una por tecla
-Tab               inventario: elegir bastón, poner y sacar gemas
+Tab               cambiar las gemas del bastón
+I                 inventario: lo puesto y la mochila
+1 a 6             tomar o tirar una poción
+Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
 F1                esconder el panel de la partida
 Esc               menú: volumen, temblor, pantalla completa, salir
@@ -55,6 +58,12 @@ Volver al primero empieza otro golpe dentro del mismo hechizo. Por ejemplo, con 
 F F F V V      una bola grande y rápida
 F V F V F V    tres bolas chicas y rápidas, una atrás de la otra
 ```
+
+## Cofres, pociones y herrería
+
+Los cofres y los bichos dejan ingredientes, ropa, anillos y collares. En el caldero se hacen pociones y en el yunque, bastones, anillos y mejoras.
+Los dos tienen el mismo minijuego: cada ingrediente tiene su ritmo, y cuanto mejor se toca, mejor sale.
+Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
 
 ## Los elementos
 

@@ -11,8 +11,8 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.6.1"
-const MENSAJES := "0.6"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
+const VERSION := "0.7"
+const MENSAJES := "0.7"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -25,7 +25,7 @@ var activa := false
 var abierta := false  # la abrí yo
 var estado := "Jugando solo"
 var codigo := ""
-var jugadores := {}  # id -> {"nombre", "aspecto", "gemas"}
+var jugadores := {}  # id -> {"nombre", "aspecto", "gemas", "baston", "ropa"}
 var steam: Object = null
 var nota_steam := "Steam no está en uso"
 var _sala := 0
@@ -87,22 +87,23 @@ func duenio(poder: int) -> int:
 	return 0
 
 
-func elegir(gemas: Array, baston: int) -> void:
+func elegir(gemas: Array, baston: int, ropa := Mochila.ropa()) -> void:
 	if manda():
-		_quiere(yo(), gemas, baston)
+		_quiere(yo(), gemas, baston, ropa)
 	else:
-		_pedir_equipo.rpc_id(1, gemas, baston)
+		_pedir_equipo.rpc_id(1, gemas, baston, ropa)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _pedir_equipo(gemas: Array, baston: int) -> void:
+func _pedir_equipo(gemas: Array, baston: int, ropa: Array) -> void:
 	if abierta:
-		_quiere(multiplayer.get_remote_sender_id(), gemas, baston)
+		_quiere(multiplayer.get_remote_sender_id(), gemas, baston, ropa)
 
 
-func _quiere(id: int, gemas: Array, baston: int) -> void:
+func _quiere(id: int, gemas: Array, baston: int, ropa: Array) -> void:
 	if not jugadores.has(id):
 		return
+	jugadores[id].ropa = ropa
 	var libre := gemas.all(func(p: int) -> bool:
 		return p == -1 or jugadores.keys().all(func(otro: int) -> bool: return otro == id or not p in jugadores[otro].gemas))
 	if libre:
@@ -162,7 +163,7 @@ func nuevo_id() -> int:
 
 
 func _solo() -> void:
-	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "gemas": Mago.gemas.duplicate(), "baston": Mago.baston}}
+	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "gemas": Mago.gemas.duplicate(), "baston": Mago.baston, "ropa": Mochila.ropa()}}
 
 
 func _mi_nombre() -> String:
@@ -265,11 +266,11 @@ func _contar() -> void:
 # --- Entradas y salidas ------------------------------------------------------
 
 func _al_conectar() -> void:
-	_hola.rpc_id(1, MENSAJES, _mi_nombre(), Mago.gemas, Mago.baston)
+	_hola.rpc_id(1, MENSAJES, _mi_nombre(), Mago.gemas, Mago.baston, Mochila.ropa())
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hola(version: String, nombre := "", gemas := [], baston := 2) -> void:
+func _hola(version: String, nombre := "", gemas := [], baston := 2, ropa := []) -> void:
 	if not abierta:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -280,7 +281,7 @@ func _hola(version: String, nombre := "", gemas := [], baston := 2) -> void:
 	var aspecto := 0
 	while aspecto in usados:
 		aspecto += 1
-	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, 0, Baston.LISTA.size() - 1)}
+	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, 0, Baston.LISTA.size() - 1), "ropa": ropa}
 	_repartir(true)
 	_arrancar.rpc(jugadores)
 	_contar()

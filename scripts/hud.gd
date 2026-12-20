@@ -63,6 +63,8 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), _fogonazo)
 	var centro := j.camara.unproject_position(j.mago.global_position + Vector3.UP * 0.9)
 	_poderes(j.mago.conjuro)
+	_pociones(j)
+	_nombres(j)
 	for m: Mago in j.magos.values():
 		if m.espera_vida:
 			var alli := j.camara.unproject_position(m.global_position + Vector3.UP * 2.2)
@@ -106,10 +108,11 @@ func _draw() -> void:
 		var salto: float = 1.0 + maxf(0.0, 0.15 - d.t) * 3.0
 		var y: float = centro.y - 130 - d.t * 25 - (_textos.size() - 1 - i) * 30
 		_centrado(Vector2(centro.x, y), d.texto, int(d.tam * salto), Color(d.color, clampf((1.3 - d.t) * 3.0, 0, 1)))
-	if ayuda and not o.activa:
+	if ayuda and not o.activa and not j.mochila.visible and not j.taller.visible:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E R: las gemas de tu bastón. Tab: inventario. Esc: menú. Hay una sola gema de cada elemento",
+			"Q W E R: las gemas de tu bastón. Tab: cambiar gemas. Esc: menú",
+			"I: inventario   ·   1 a 6: pociones   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
@@ -120,6 +123,38 @@ func _draw() -> void:
 			"Telequinesis: dejá apretado el clic, revoleá y soltá", "T: con o sin círculo   ·   H: esconder esto"]
 		for i in lineas.size():
 			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
+
+
+## Las que tengo, con su tecla, abajo a la izquierda. Arriba, las que me están haciendo efecto.
+func _pociones(j: Juego) -> void:
+	var x := 16.0
+	for i in Items.POCIONES.size():
+		var g := Mochila.pocion(Items.POCIONES[i])
+		if g.is_empty():
+			continue
+		var r := Rect2(x, size.y - 66, 50, 52)
+		draw_rect(r, Color(0.07, 0.07, 0.12, 0.85))
+		draw_rect(r, Color(Items.TIPOS[g.item.t].color, 0.7), false, 2.0)
+		draw_texture_rect(j.mochila.iconos.foto(g.item.t), r.grow(-5), false)
+		_texto(r.position + Vector2(4, 15), str(i + 1), 14, Color.WHITE)
+		var n := Mochila.cuantos(g.item.t)
+		if n > 1:
+			_texto(r.end - Vector2(14, 4), str(n), 13, Color(1, 1, 1, 0.9))
+		x += 56.0
+	var y := size.y - 78.0
+	for e: Array in [[j.mago.prisa, "prisa"], [j.mago.furia, "fuerza"]]:
+		if e[0] > 0.0:
+			_texto(Vector2(18, y), "%s %d" % [Items.TIPOS[e[1]].nombre.trim_prefix("Poción de "), ceili(e[0])], 15, Items.TIPOS[e[1]].color)
+			y -= 20.0
+
+
+## Cómo se llama lo que tenés cerca en el piso, y lo que estás por tocar.
+func _nombres(j: Juego) -> void:
+	for t: Tirado in j.tirados.values():
+		if t != j.mirado and t.se_puede() and t.global_position.distance_to(j.mago.global_position) < 5.0:
+			_centrado(j.camara.unproject_position(t.global_position + Vector3.UP * 1.1), t.titulo, 13, Color(1, 1, 1, 0.75))
+	if is_instance_valid(j.mirado):
+		_centrado(j.camara.unproject_position(j.mirado.global_position + Vector3.UP * (1.2 if j.mirado is Tirado else 2.0)), j.mirado.titulo, 17, AMARILLO)
 
 
 func _poderes(c: Conjuro) -> void:
