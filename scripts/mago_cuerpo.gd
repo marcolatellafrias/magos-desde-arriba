@@ -33,6 +33,7 @@ var telas: Array[Tela] = []
 var _codos: Array[Node3D] = []
 var _rodillas: Array[Node3D] = []
 var _gorro: Array[Node3D] = []
+var _sombreros := {}  # los que se puede poner, ya hechos: se ve uno
 var _barba: Array[Node3D] = []
 var _cae := 0.0
 var _venia := 0.0  # desde qué altura cae
@@ -144,6 +145,25 @@ func _armar_cabeza() -> void:
 	_gorro = [g1, g2, g3]
 	g.scale = Vector3(_aspecto.ala, 1.0, _aspecto.ala)
 	g1.scale = Vector3(1.0, _aspecto.gorro, 1.0)
+	_sombreros = {"sombrero0": g}
+	# Con los demás se le ve el pelo.
+	_pieza(c, [[0.27, 0.165, 0.17, 0.02, _pelo], [0.36, 0.14, 0.15, 0.02, _pelo], [0.41, 0.06, 0.07, 0.02, _pelo]], 8)
+	for cual: String in ["alero", "tiara", "astas"]:
+		_sombreros[cual] = _bisagra(c, Vector3(0, 0.3, 0))
+		_sombreros[cual].visible = false
+	var alero: Node3D = _sombreros["alero"]
+	_pieza(alero, [[0.0, 0.42, 0.44, 0.0, _capa], [0.03, 0.2, 0.21, 0.0, _tunica], [0.15, 0.17, 0.18, 0.02, _tunica], [0.2, 0.06, 0.07, 0.03, _tunica]], 11)
+	_pieza(alero, [[0.035, 0.205, 0.215, 0.0, _ribete], [0.075, 0.197, 0.207, 0.0, _ribete]], 11)
+	var oro := Color(0.9, 0.7, 0.28)
+	_pieza(_sombreros["tiara"], [[0.0, 0.172, 0.182, 0.0, oro], [0.035, 0.172, 0.182, 0.0, oro]], 10)
+	_pieza(_sombreros["tiara"], [[-0.025, 0.004, 0.004, -0.185, Color(0.35, 0.8, 1.0)], [0.02, 0.035, 0.025, -0.185, Color(0.45, 0.85, 1.0)], [0.065, 0.004, 0.004, -0.185, Color(0.7, 0.95, 1.0)]], 6)
+	var asta := Color(0.42, 0.3, 0.18)
+	_pieza(_sombreros["astas"], [[0.0, 0.172, 0.182, 0.0, asta.darkened(0.2)], [0.04, 0.172, 0.182, 0.0, asta.darkened(0.2)]], 10)
+	for s: float in [-1.0, 1.0]:
+		for i in 3:
+			var punta := _pieza(_sombreros["astas"], [[0.0, 0.026, 0.026, 0.0, asta], [0.32 - i * 0.07, 0.004, 0.004, 0.0, asta.lightened(0.2)]], 5)
+			punta.position = Vector3(s * (0.1 + i * 0.03), 0.03, -0.08 + i * 0.07)
+			punta.rotation.z = -s * (0.3 + i * 0.35)
 
 
 func _armar_brazo(s: float) -> void:
@@ -292,17 +312,19 @@ func tiznar(color: Color) -> void:
 		t.tiznar(color)
 
 
-## Se pone las gemas que eligió.
-func equipar(cual: int, gemas: Array) -> void:
-	_baston.armar(cual, gemas)
+## El bastón que lleva (-1: ninguno).
+func equipar(cual: int) -> void:
+	_baston.armar(cual)
 	_cubierto = false  # las mallas nuevas no tienen la capa
 
 
-## Se cambia la túnica (con la capa y el gorro) y las botas. La de siempre es la de su aspecto.
+## Se cambia la túnica (con la capa y el color del sombrero), las botas y lo de la cabeza. La de siempre es la de su aspecto.
 func vestir_ropa(ropa: Array) -> void:
-	if ropa.size() < 2 or ropa == _ropa or not Items.TIPOS.has(ropa[0]) or not Items.TIPOS.has(ropa[1]):
+	if ropa.size() < 3 or ropa == _ropa or not Items.TIPOS.has(ropa[0]) or not Items.TIPOS.has(ropa[1]):
 		return
 	_ropa = ropa.duplicate()
+	for cual: String in _sombreros:
+		_sombreros[cual].visible = cual == ropa[2]
 	var t: Dictionary = Items.TIPOS[ropa[0]]
 	var tunica: Color = t.color if t.has("capa") else _aspecto.tunica
 	var capa: Color = t.get("capa", _aspecto.capa)

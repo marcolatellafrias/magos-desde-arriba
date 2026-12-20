@@ -373,6 +373,8 @@ func _adentro(v: Vector3) -> Vector3:
 
 func _agarrar(quien: int, mira: Vector3, g: Golpe) -> void:
 	soltar(quien)
+	if _traer_baston(quien, mira):
+		return
 	var a := Agarre.new()
 	var cuantos := mini(12, g.cadena.count(Poderes.TELEQUINESIS))
 	a.cosas = _mas_cercanos(mira, 2.5 + minf(6.0, g.potencia * 0.4), cuantos, false, quien)
@@ -388,6 +390,23 @@ func _agarrar(quien: int, mira: Vector3, g: Golpe) -> void:
 		if n is Dummy:
 			(n as Dummy).sostenido = true
 	Red.mundo("agarra", [quien, ids])
+
+
+## Un bastón tirado vuela a los pies del que lo perdió (el más cercano con las manos vacías).
+func _traer_baston(quien: int, mira: Vector3) -> bool:
+	var j := Juego.actual
+	for t: Tirado in j.tirados.values():
+		if Items.de(t.item).clase != Items.BASTON or not t.se_puede() or _plana(t.global_position - mira) > 2.5:
+			continue
+		var para: Mago = null
+		for m: Mago in j.magos.values():
+			if not m.muerto and Red.jugadores.has(m.quien) and Red.jugadores[m.quien].baston == -1 and (para == null or _plana(m.global_position - t.global_position) < _plana(para.global_position - t.global_position)):
+				para = m
+		if para == null:
+			para = j.magos[quien]
+		Red.mundo("acerca", [t.numero, para.global_position * Vector3(1, 0, 1)])
+		return true
+	return false
 
 
 func soltar(quien: int) -> void:

@@ -57,7 +57,7 @@ func _al_maximo(r: Dictionary) -> bool:
 
 
 func _se_puede(r: Dictionary) -> bool:
-	return Mochila.alcanza(r.lleva) and not _al_maximo(r)
+	return Mochila.alcanza(r.lleva) and not _al_maximo(r) and not (r.sale == "mejora" and Mochila.puesto.baston.is_empty())
 
 
 func _nombre(r: Dictionary) -> String:
@@ -192,10 +192,10 @@ func _una(i: int) -> void:
 	var receta: Dictionary = _recetas()[i]
 	var puedo := _se_puede(receta)
 	draw_rect(r, Color(0.23, 0.23, 0.34) if i == _elegida else Color(0.12, 0.12, 0.18))
-	var tipo: String = Mochila.puesto.baston.t if receta.sale == "mejora" else receta.sale
+	var tipo: String = Mochila.puesto.baston.get("t", "baston0") if receta.sale == "mejora" else receta.sale
 	_foto(tipo, Rect2(r.position + Vector2(5, 4), Vector2(48, 48)), 1.0 if puedo else 0.35)
 	_texto(r.position + Vector2(60, 25), _nombre(receta), 16, Color.WHITE if puedo else Color(1, 1, 1, 0.45))
-	var como := "listo para hacer" if puedo else ("ya está al máximo" if _al_maximo(receta) else "te faltan cosas")
+	var como := "listo para hacer" if puedo else ("no llevás bastón" if receta.sale == "mejora" and Mochila.puesto.baston.is_empty() else "ya está al máximo" if _al_maximo(receta) else "te faltan cosas")
 	_texto(r.position + Vector2(60, 44), como, 12, Color(0.6, 1, 0.5, 0.9) if puedo else Color(1, 1, 1, 0.35))
 
 

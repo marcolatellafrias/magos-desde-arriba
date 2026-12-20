@@ -3,9 +3,9 @@ class_name Items
 ## Un ítem suelto es un diccionario {"t": cuál, "n": cuántos, "q": calidad de la poción, "m": mejora del bastón}.
 ## Uno nuevo se agrega en TIPOS; si tiene una forma nueva, también en `modelo`.
 
-enum { INGREDIENTE, POCION, BASTON, TUNICA, BOTAS, ANILLO, COLLAR }
-const CLASES := ["Ingrediente", "Poción", "Bastón", "Túnica", "Botas", "Anillo", "Collar"]
-const LUGARES := {BASTON: "baston", TUNICA: "tunica", BOTAS: "botas", ANILLO: "anillo", COLLAR: "collar"}
+enum { INGREDIENTE, POCION, BASTON, TUNICA, BOTAS, ANILLO, COLLAR, CABEZA }
+const CLASES := ["Ingrediente", "Poción", "Bastón", "Túnica", "Botas", "Anillo", "Collar", "Cabeza"]
+const LUGARES := {BASTON: "baston", TUNICA: "tunica", BOTAS: "botas", ANILLO: "anillo", COLLAR: "collar", CABEZA: "cabeza"}
 const CALIDADES := ["", "floja", "buena", "perfecta"]
 const MEJORA_MAXIMA := 9
 const PILA := 20  # cuántos iguales entran en un lugar
@@ -38,11 +38,15 @@ const TIPOS := {
 	"calma": {"nombre": "Poción de calma", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.85, 0.35), "dice": "El pulso va más lento, %d s.", "valores": [10, 18, 30]},
 	"bomba": {"nombre": "Bomba de fuego", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.3, 0.05), "dice": "Se tira al cursor: explota como %d de fuego.", "valores": [2, 4, 6]},
 	# bastones: el orden es el de Baston.LISTA
-	"baston0": {"nombre": "Ramita", "clase": BASTON, "forma": "baston", "cual": 0, "dice": "Entra una gema."},
-	"baston1": {"nombre": "Vara de roble", "clase": BASTON, "forma": "baston", "cual": 1, "dice": "Entran dos gemas."},
-	"baston2": {"nombre": "Cayado", "clase": BASTON, "forma": "baston", "cual": 2, "dice": "Entran tres gemas."},
-	"baston3": {"nombre": "Bastón antiguo", "clase": BASTON, "forma": "baston", "cual": 3, "dice": "Entran cuatro gemas."},
+	"baston0": {"nombre": "Ramita", "clase": BASTON, "forma": "baston", "cual": 0, "dice": "Un lugar más de cadena.", "lugares": 1},
+	"baston1": {"nombre": "Vara de roble", "clase": BASTON, "forma": "baston", "cual": 1, "dice": "Dos lugares más de cadena.", "lugares": 2},
+	"baston2": {"nombre": "Cayado", "clase": BASTON, "forma": "baston", "cual": 2, "dice": "Tres lugares más de cadena.", "lugares": 3},
+	"baston3": {"nombre": "Bastón antiguo", "clase": BASTON, "forma": "baston", "cual": 3, "dice": "Cuatro lugares más de cadena.", "lugares": 4},
 	# ropa: la de siempre no da nada
+	"sombrero0": {"nombre": "Sombrero de punta", "clase": CABEZA, "forma": "punta", "color": Color(0.4, 0.36, 0.72), "dice": "El de siempre."},
+	"alero": {"nombre": "Sombrero de ala ancha", "clase": CABEZA, "forma": "alero", "color": Color(0.4, 0.36, 0.72), "dice": "Un lugar más de cadena.", "lugares": 1},
+	"tiara": {"nombre": "Tiara de luna", "clase": CABEZA, "forma": "tiara", "color": Color(0.35, 0.8, 1.0), "dice": "Los aros van un 15% más lentos.", "ritmo_propio": 1.15},
+	"astas": {"nombre": "Corona de astas", "clase": CABEZA, "forma": "astas", "color": Color(0.45, 0.32, 0.2), "dice": "Lo que empieza con planta pega un 35% más.", "elemento": Poderes.PLANTA, "potencia": 1.35},
 	"tunica0": {"nombre": "Túnica de aprendiz", "clase": TUNICA, "forma": "tunica", "color": Color(0.4, 0.36, 0.72), "dice": "La de siempre."},
 	"lana": {"nombre": "Túnica de lana gruesa", "clase": TUNICA, "forma": "tunica", "color": Color(0.72, 0.68, 0.6), "capa": Color(0.45, 0.4, 0.36), "dice": "Te lastiman un cuarto menos.", "defensa": 0.75},
 	"salamandra": {"nombre": "Túnica de salamandra", "clase": TUNICA, "forma": "tunica", "color": Color(0.75, 0.2, 0.08), "capa": Color(0.25, 0.1, 0.1), "dice": "No te prendés fuego.", "ignifuga": true},
@@ -76,7 +80,7 @@ const RECETAS := {
 		{"sale": "cobre", "lleva": {"hierro": 2, "hueso": 1}}]}
 
 const COMUNES := ["menta", "menta", "hongo", "hongo", "luna", "ala", "colmillo", "ceniza", "hueso", "mandragora", "ojo", "rama", "rama", "rama", "hierro", "hierro", "ambar"]
-const RAROS := ["lana", "salamandra", "musgo", "liebre", "plomo", "brasa", "tormenta", "cobre", "perdon", "muelas", "baston1", "baston3"]
+const RAROS := ["lana", "salamandra", "musgo", "liebre", "plomo", "brasa", "tormenta", "cobre", "perdon", "muelas", "alero", "tiara", "astas", "baston2", "baston3"]
 const DE_BICHO := [["colmillo", "menta", "rama"], ["ojo", "luna", "ala"], ["cuerno", "hierro", "ambar"]]  # duende, brujo, ogro
 
 static var _azar := RandomNumberGenerator.new()  # aparte, para no mover el azar del juego
@@ -118,7 +122,7 @@ static func que_hace(item: Dictionary) -> String:
 static func tamano(tipo: String) -> Vector2i:
 	match TIPOS[tipo].clase:
 		BASTON: return Vector2i(1, 3)
-		TUNICA, BOTAS: return Vector2i(2, 2)
+		TUNICA, BOTAS, CABEZA: return Vector2i(2, 2)
 	return Vector2i.ONE
 
 
@@ -231,15 +235,39 @@ static func modelo(tipo: String) -> Node3D:
 			_poner(n, Efectos.cono(0.07, 0.085, 0.13), Color(0.55, 0.36, 0.2), Vector3(0, 0.36, 0))
 		"baston":
 			var b := Baston.new()
-			b.armar(d.cual, [])
+			b.armar(d.cual)
 			b.scale = Vector3(2.6, 1.0, 2.6)  # más gordo que en la mano, para que se lea en chico
 			n.add_child(b)
 			for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
 				(m.material_override as StandardMaterial3D).albedo_color = (m.material_override as StandardMaterial3D).albedo_color.lightened(0.16)
-			for i in d.cual + 1:
-				var a: float = TAU * i / (d.cual + 1.0) + PI / 2.0
-				var fuera := 0.0 if d.cual == 0 else 0.26
-				_poner(n, Efectos.cono(0.085, 0.0, 0.14), Color(0.7, 0.85, 1.0), Vector3(cos(a) * fuera, 0.9 + 0.1 * d.cual, sin(a) * fuera), 0.3)
+		"punta":
+			_poner(n, Efectos.cono(0.46, 0.4, 0.05), c.darkened(0.25), Vector3(0, -0.3, 0))
+			_poner(n, Efectos.cono(0.25, 0.23, 0.08), Color(0.85, 0.64, 0.24), Vector3(0, -0.24, 0))
+			_poner(n, Efectos.cono(0.24, 0.13, 0.32), c, Vector3(0, -0.06, 0))
+			_poner(n, Efectos.cono(0.135, 0.07, 0.22), c, Vector3(0.03, 0.19, 0)).rotation.z = -0.25
+			_poner(n, Efectos.cono(0.075, 0.0, 0.22), c.lightened(0.1), Vector3(0.12, 0.36, 0)).rotation.z = -0.7
+		"alero":
+			_poner(n, Efectos.cono(0.6, 0.52, 0.05), c.darkened(0.25), Vector3(0, -0.12, 0))
+			_poner(n, Efectos.cono(0.27, 0.25, 0.07), Color(0.85, 0.64, 0.24), Vector3(0, -0.06, 0))
+			_poner(n, Efectos.cono(0.26, 0.21, 0.2), c, Vector3(0, 0.04, 0))
+			_poner(n, Efectos.cono(0.21, 0.06, 0.07), c.lightened(0.05), Vector3(0, 0.175, 0))
+		"tiara", "astas":
+			var aro := TorusMesh.new()
+			aro.inner_radius = 0.34
+			aro.outer_radius = 0.4
+			aro.rings = 12
+			aro.ring_segments = 4
+			_poner(n, aro, c if d.forma == "astas" else Color(0.85, 0.66, 0.28), Vector3.ZERO).scale.y = 1.6
+			if d.forma == "tiara":
+				_poner(n, Efectos.cono(0.0, 0.1, 0.12), c, Vector3(0, -0.04, 0.4), 0.8)
+				_poner(n, Efectos.cono(0.1, 0.0, 0.14), c.lightened(0.25), Vector3(0, 0.09, 0.4), 0.8)
+			else:
+				for s: float in [-1.0, 1.0]:
+					for k in 3:
+						var alto := 0.6 - 0.14 * k
+						var giro := -s * (0.3 + 0.35 * k)
+						var pie := Vector3(s * (0.22 + 0.07 * k), 0.02, 0.2 - 0.2 * k)
+						_poner(n, Efectos.cono(0.045, 0.008, alto), c.lightened(0.12), pie + Vector3(-sin(giro), cos(giro), 0) * alto / 2.0).rotation.z = giro
 		"tunica":
 			_poner(n, Efectos.cono(0.36, 0.2, 0.62), c, Vector3(0, -0.14, 0)).scale.z = 0.6
 			_poner(n, Efectos.cono(0.2, 0.25, 0.26), c.lightened(0.05), Vector3(0, 0.28, 0)).scale.z = 0.6

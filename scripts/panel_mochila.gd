@@ -3,16 +3,16 @@ extends Control
 ## El inventario (I): arriba lo puesto, abajo la cuadrícula. Las cosas se arrastran; si las soltás
 ## afuera, caen al piso. La que tenés bajo el mouse gira en su lugar, con los datos pegados.
 
-const CELDA := 48.0
-const MARGEN := 18.0
+const CELDA := 44.0
+const MARGEN := 12.0
 const ANCHO := CELDA * Mochila.COLUMNAS + MARGEN * 2.0
-const Y_PUESTO := 44.0
-const Y_GRILLA := Y_PUESTO + 220.0
+const Y_PUESTO := 42.0
+const Y_GRILLA := Y_PUESTO + 258.0
 const ALTO := Y_GRILLA + CELDA * Mochila.FILAS + 46.0
 const LUGARES := {
-	"baston": Rect2(0, 0, 84, 208), "tunica": Rect2(92, 0, 192, 122), "botas": Rect2(92, 130, 192, 78),
-	"collar": Rect2(292, 0, 92, 100), "anillo": Rect2(292, 108, 92, 100)}
-const VACIOS := {"baston": "bastón", "tunica": "túnica", "botas": "botas", "collar": "collar", "anillo": "anillo"}
+	"baston": Rect2(0, 0, 72, 246), "cabeza": Rect2(78, 0, 108, 72), "tunica": Rect2(78, 78, 108, 104), "botas": Rect2(78, 188, 108, 58),
+	"collar": Rect2(192, 0, 72, 120), "anillo": Rect2(192, 126, 72, 120)}
+const VACIOS := {"baston": "bastón", "cabeza": "cabeza", "tunica": "túnica", "botas": "botas", "collar": "collar", "anillo": "anillo"}
 const AVISO := Color(1, 0.7, 0.4)
 
 var iconos := Iconos.new()
@@ -34,6 +34,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
+		size = Vector2(ANCHO, get_viewport_rect().size.y)  # toda la altura
 		position = Vector2(get_viewport_rect().size.x - ANCHO, 0)
 		queue_redraw()
 
@@ -118,8 +119,8 @@ func _soltar(p: Vector2) -> void:
 	if puesto:
 		if not afuera and not Mochila.entra(item.t, c.x, c.y):
 			_devolver()
-		elif _de_donde.lugar == "baston":
-			j.hud.decir("Sin bastón no hay magia: ponete otro encima", AVISO)
+		elif j.mago.conjuro.activo():
+			j.hud.decir("Terminá el hechizo primero", AVISO)
 			_devolver()
 		else:
 			_llevo = {}
@@ -171,7 +172,7 @@ func _ponerse(item: Dictionary, en: Dictionary) -> void:
 func _usar(p: Vector2) -> void:
 	var l := _lugar(p)
 	if l != "":
-		if l != "baston" and not Mochila.puesto[l].is_empty() and Mochila.agregar(Mochila.puesto[l]):
+		if not Juego.actual.mago.conjuro.activo() and not Mochila.puesto[l].is_empty() and Mochila.agregar(Mochila.puesto[l]):
 			_sacarse(l)
 		return
 	var c := _celda(p)
@@ -194,7 +195,7 @@ func _draw() -> void:
 	var raton: Vector2 = raton_forzado if raton_forzado != null else get_local_mouse_position()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.07, 0.12, 0.95))
 	_texto(Vector2(MARGEN, 30), "Inventario", 20, Color(1, 0.85, 0.5))
-	_texto(Vector2(ANCHO - MARGEN - 112, 28), "Tab: cambiar gemas", 12, Color(1, 1, 1, 0.55))
+	_texto(Vector2(ANCHO - MARGEN - 84, 28), "Tab: elementos", 12, Color(1, 1, 1, 0.55))
 	var mira := {}
 	var donde := Rect2()
 	for l: String in LUGARES:

@@ -11,8 +11,8 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.7.1"
-const MENSAJES := "0.7"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
+const VERSION := "0.8"
+const MENSAJES := "0.8"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -77,7 +77,7 @@ func se_lastiman() -> bool:
 	return fuego_amigo and activa
 
 
-# --- El equipo: hay una sola gema de cada elemento ------------------------------
+# --- El equipo: no hay dos con el mismo elemento --------------------------------
 
 ## Quién tiene ese elemento (0 = nadie más que yo).
 func duenio(poder: int) -> int:
@@ -108,7 +108,7 @@ func _quiere(id: int, gemas: Array, baston: int, ropa: Array) -> void:
 		return p == -1 or jugadores.keys().all(func(otro: int) -> bool: return otro == id or not p in jugadores[otro].gemas))
 	if libre:
 		jugadores[id].gemas = gemas
-		jugadores[id].baston = clampi(baston, 0, Baston.LISTA.size() - 1)
+	jugadores[id].baston = clampi(baston, -1, Baston.LISTA.size() - 1)
 	_repartir(false)
 	if activa:
 		_equipos.rpc(jugadores)
@@ -123,7 +123,7 @@ func _repartir(cambiar: bool) -> void:
 	var faltan := []
 	for id: int in jugadores:
 		var quedan := []
-		for p: int in jugadores[id].gemas.slice(0, Baston.entran(jugadores[id].baston)):
+		for p: int in jugadores[id].gemas.slice(0, Mago.ELEMENTOS):
 			if p < 0 or p >= Poderes.CANTIDAD:
 				p = -1
 			elif p in usadas:
@@ -132,7 +132,7 @@ func _repartir(cambiar: bool) -> void:
 			else:
 				usadas.append(p)
 			quedan.append(p)
-		while quedan.size() < Baston.entran(jugadores[id].baston):
+		while quedan.size() < Mago.ELEMENTOS:
 			quedan.append(-1)
 		jugadores[id].gemas = quedan
 	if not cambiar:
@@ -270,7 +270,7 @@ func _al_conectar() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hola(version: String, nombre := "", gemas := [], baston := 2, ropa := []) -> void:
+func _hola(version: String, nombre := "", gemas := [], baston := 1, ropa := []) -> void:
 	if not abierta:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -281,7 +281,7 @@ func _hola(version: String, nombre := "", gemas := [], baston := 2, ropa := []) 
 	var aspecto := 0
 	while aspecto in usados:
 		aspecto += 1
-	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, 0, Baston.LISTA.size() - 1), "ropa": ropa}
+	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, -1, Baston.LISTA.size() - 1), "ropa": ropa}
 	_repartir(true)
 	_arrancar.rpc(jugadores)
 	_contar()

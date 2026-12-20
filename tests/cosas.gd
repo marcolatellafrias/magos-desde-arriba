@@ -62,7 +62,7 @@ func correr() -> void:
 	for q in [[celda(2, 0), "c_inventario"], [celda(3, 1), "c_tarjeta_baston"], [celda(2, 1), "c_tarjeta_pocion"], [celda(4, 0), "c_tarjeta_tunica"], [lugar("baston"), "c_tarjeta_puesto"]]: j.mochila.raton_forzado = q[0] - j.mochila.position; await esperar(0.4); await foto(q[1])
 	j.mochila.raton_forzado = null
 	var antes: int = M.guardado.size(); M.agregar(I.nuevo("menta")); ver(M.guardado.size() == antes and M.cuantos("menta") == 4, "los iguales se juntan")
-	await arrastrar(celda(0, 0), celda(7, 4)); ver(M.en(7, 4).get("item", {}).get("t") == "menta" and M.en(0, 0).is_empty(), "se arrastra a otro lugar")
+	await arrastrar(celda(0, 0), celda(5, 6)); ver(M.en(5, 6).get("item", {}).get("t") == "menta" and M.en(0, 0).is_empty(), "se arrastra a otro lugar")
 	var g = M.guardado.filter(func(x): return x.item.t == "lana")[0]
 	await arrastrar(celda(g.x, g.y), lugar("tunica")); ver(M.puesto.tunica.t == "lana", "me pongo la túnica"); ver(M.cuantos("tunica0") == 1, "y la vieja queda guardada")
 	g = M.guardado.filter(func(x): return x.item.t == "brasa")[0]
@@ -70,10 +70,27 @@ func correr() -> void:
 	for t in ["brasa", "liebre", "perdon", "baston3"]:
 		g = M.guardado.filter(func(x): return x.item.t == t)[0]; await raton(celda(g.x, g.y), 2, true); await raton(celda(g.x, g.y), 2, false)
 	ver(M.puesto.anillo.t == "brasa" and M.puesto.botas.t == "liebre" and M.puesto.baston.t == "baston3" and m.gemas.size() == 4, "con clic derecho también: %s" % [m.gemas])
-	await arrastrar(lugar("baston"), Vector2(500, 300)); ver(M.puesto.baston.t == "baston3" and j.tirados.is_empty(), "el bastón no se tira")
+	for t in ["tiara", "alero", "astas"]: M.agregar(I.nuevo(t))
+	for t in ["tiara", "astas", "alero"]: g = M.guardado.filter(func(x): return x.item.t == t)[0]; M.sacar(g); M.agregar(M.vestir(g.item)); await esperar(0.1); ver(m._sombreros[t].visible and not m._sombreros["sombrero0"].visible, "se ve %s" % t); await cerca("c_" + t)
+	# los lugares de cadena
+	M.sin_tope = false; m.ajustar(); ver(m.conjuro.limite == 8, "con lo mejor, ocho: %d" % m.conjuro.limite)
+	m._al_lanzar([0], 1.0, 1, false, 0); m.global_position = Vector3(0, 0, 5); m.destino = m.global_position
+	# me vuelan el bastón
+	m._a_salvo = 0.0; m.vida = 100.0; m.recibir(5.0, Vector3(16, 4, 0), 0, 0.0, 0, 1.0, 0.0); await esperar(0.2)
+	ver(M.puesto.baston.is_empty() and j.tirados.size() == 1 and m.conjuro.limite == 4 and m.conjuro.lento < 0.8 and m._baston.get_child_count() == 0, "un golpe me vuela el bastón: %d, %.2f" % [m.conjuro.limite, m.conjuro.lento])
+	await esperar(1.2); j.mochila.hide(); await foto("c_sin_baston"); j.mochila.show()
+	var tir = j.tirados.values()[0]; ver(tir.global_position.distance_to(m.global_position) > 1.2, "queda lejos: %.1f" % tir.global_position.distance_to(m.global_position))
+	var sobre: Vector3 = tir.global_position; j.hechizos._agarrar(1, sobre, load("res://scripts/golpe.gd").con([2], 1.0)); await esperar(1.0)
+	ver(M.puesto.baston.get("t") == "baston3" and j.tirados.is_empty() and m.conjuro.limite == 8 and is_equal_approx(m.conjuro.lento, 1.0), "la telequinesis me lo trae y lo agarro")
+	m.vida = 100.0; m.caido = 0.0; m.empuje = Vector3.ZERO; m._a_salvo = 0.0; m.recibir(5.0, Vector3(5, 1, 0), 0, 0.0, 0, 1.0, 0.0); ver(not M.puesto.baston.is_empty(), "uno flojo, no"); await esperar(0.5)
+	# el tope: con fuego mantenido y lleno, sigue prendido
+	var cj = m.conjuro; cj.cortar(); cj.limite = 3; cj.presionar(0); cj.tiempo = cj.periodo(); cj.soltar(0); ver(cj.modo == 1 and cj.cadena.size() == 1, "anillo prendido")
+	for i in 5: cj.tiempo = cj.periodo(); cj.presionar(0); cj.soltar(0)
+	ver(cj.cadena == [0, 0, 0], "lleno, se sostiene sin crecer: %s" % [cj.cadena]); await esperar(0.1); await foto("c_lugares"); cj.cortar(); m._vaciar_orbes(); m.ajustar()
 	await raton(lugar("baston")); await esperar(0.2); await foto("c_puesto")
+	m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; await esperar(0.5)
 	# tirar y juntar
-	g = M.en(7, 4); j.cursor_forzado = m.global_position + Vector3(2, 0, -2); await arrastrar(celda(7, 4), Vector2(500, 300)); await esperar(0.8)
+	g = M.en(5, 6); j.cursor_forzado = m.global_position + Vector3(2, 0, -2); await arrastrar(celda(5, 6), Vector2(500, 300)); await esperar(0.8)
 	ver(j.tirados.size() == 1 and M.cuantos("menta") == 0, "lo suelto en el mundo y queda ahí"); await foto("c_tirado")
 	await ir_a(j.tirados.values()[0]); ver(j.tirados.is_empty() and M.cuantos("menta") == 4, "y lo vuelvo a juntar")
 	j.mochila.hide(); await cerca("c_ropa"); m.global_position = Vector3.ZERO; m.destino = Vector3.ZERO; await esperar(0.5); await cerca("c_ropa")
@@ -112,7 +129,7 @@ func correr() -> void:
 	# mochila llena
 	M.guardado.clear(); while M.agregar(I.nuevo("lana")): pass
 	while M.agregar(I.nuevo("brasa")): pass
-	ver(not M.hay_lugar(I.nuevo("menta")) and M.guardado.size() == 16, "se llena: %d" % M.guardado.size())
+	ver(not M.hay_lugar(I.nuevo("menta")) and M.guardado.size() == 15, "se llena: %d" % M.guardado.size())
 	print("fallas: ", fallas)
 	quit()
 func cerca(n: String) -> void:

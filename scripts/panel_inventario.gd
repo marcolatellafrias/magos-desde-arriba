@@ -1,7 +1,7 @@
 class_name PanelInventario
 extends PanelContainer
-## Las gemas (Tab): arriba, las que le pusiste al bastón (Q, W, E, R); abajo, todas. El bastón se cambia
-## en el inventario (PanelMochila). Hay una sola de cada una: la que tiene otro no se puede elegir. Tab lo abre y lo cierra.
+## Los elementos (Tab): arriba, los que llevás (Q, W, E, R); abajo, todos. El que tiene otro jugador
+## no se puede elegir. Son del mago, no del bastón.
 
 const ANCHO := 162.0
 const ALTO := 112.0
@@ -16,7 +16,7 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
-	_titulo(v, "Gemas puestas (tocá una para sacarla)")
+	_titulo(v, "Tus elementos (tocá uno para sacarlo)")
 	var puestas := HBoxContainer.new()
 	puestas.add_theme_constant_override("separation", 10)
 	v.add_child(puestas)
@@ -25,7 +25,7 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(_sacar.bind(i))
 		_lugares.append(b)
-	_titulo(v, "Todas las gemas: arriba los ataques, abajo las ayudas")
+	_titulo(v, "Todos los elementos: arriba los ataques, abajo las ayudas")
 	var grilla := GridContainer.new()
 	grilla.columns = Poderes.ATAQUES.size()
 	grilla.add_theme_constant_override("h_separation", 10)
@@ -102,7 +102,7 @@ func _poner(p: int) -> void:
 		return
 	var libre := Mago.gemas.find(-1)
 	if libre == -1:
-		_nota.text = "No entran más gemas en este bastón: sacá una, o conseguí uno más grande."
+		_nota.text = "Ya llevás cuatro: sacá uno."
 		return
 	var g := Mago.gemas.duplicate()
 	g[libre] = p
@@ -135,7 +135,7 @@ func _dibujar(b: Button, p: int) -> void:
 	var f := ThemeDB.fallback_font
 	b.draw_string(f, Vector2(10, 22), Poderes.NOMBRES[p], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Poderes.COLORES[p].lightened(0.15) if not b.disabled else Color(0.4, 0.4, 0.45))
 	if b.disabled:
-		b.draw_string(f, Vector2(10, 52), "La tiene " + str(Red.jugadores[Red.duenio(p)].nombre), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 16, 13, Color(1, 1, 1, 0.6))
+		b.draw_string(f, Vector2(10, 52), "Lo tiene " + str(Red.jugadores[Red.duenio(p)].nombre), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 16, 13, Color(1, 1, 1, 0.6))
 		return
 	var lineas := [[Poderes.SOLO[p], 1.0]]
 	if Poderes.AL_MANTENER.has(p):

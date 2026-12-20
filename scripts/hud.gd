@@ -83,7 +83,7 @@ func _draw() -> void:
 		var alto := j.camara.unproject_position(m.global_position + Vector3.UP * (2.7 + m.altura))
 		if m != j.mago:
 			_centrado(alto, m.nombre, 15, Color(1, 1, 1, 0.8))
-		if m.conjuro.lento > 1.0:
+		if m.con_tiempo():
 			_centrado(alto + Vector2(0, 28), "tiempo lento" + (" %d" % ceili(m.tiempo_extra) if m.es_mio else ""), 14, Poderes.COLORES[Poderes.TIEMPO])
 		if m.vida < Mago.VIDA_MAX:  # sólo si está lastimado
 			var queda := maxf(0.0, m.vida / Mago.VIDA_MAX)
@@ -111,7 +111,7 @@ func _draw() -> void:
 	if ayuda and not o.activa and not j.mochila.visible and not j.taller.visible:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E R: las gemas de tu bastón. Tab: cambiar gemas. Esc: menú y jugar con amigos",
+			"Q W E R: tus elementos. Tab: cambiarlos. Esc: menú y jugar con amigos",
 			"I: inventario   ·   1 a 6: pociones   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
@@ -127,12 +127,12 @@ func _draw() -> void:
 
 ## Las que tengo, con su tecla, abajo a la izquierda. Arriba, las que me están haciendo efecto.
 func _pociones(j: Juego) -> void:
-	var x := 16.0
+	var abajo := size.y - 66.0  # en columna, para dejarles lugar a los poderes
 	for i in Items.POCIONES.size():
 		var g := Mochila.pocion(Items.POCIONES[i])
 		if g.is_empty():
 			continue
-		var r := Rect2(x, size.y - 66, 50, 52)
+		var r := Rect2(16, abajo, 50, 52)
 		draw_rect(r, Color(0.07, 0.07, 0.12, 0.85))
 		draw_rect(r, Color(Items.TIPOS[g.item.t].color, 0.7), false, 2.0)
 		draw_texture_rect(j.mochila.iconos.foto(g.item.t), r.grow(-5), false)
@@ -140,8 +140,8 @@ func _pociones(j: Juego) -> void:
 		var n := Mochila.cuantos(g.item.t)
 		if n > 1:
 			_texto(r.end - Vector2(14, 4), str(n), 13, Color(1, 1, 1, 0.9))
-		x += 56.0
-	var y := size.y - 78.0
+		abajo -= 58.0
+	var y := abajo + 44.0
 	for e: Array in [[j.mago.prisa, "prisa"], [j.mago.furia, "fuerza"]]:
 		if e[0] > 0.0:
 			_texto(Vector2(18, y), "%s %d" % [Items.TIPOS[e[1]].nombre.trim_prefix("Poción de "), ceili(e[0])], 15, Items.TIPOS[e[1]].color)
@@ -159,7 +159,11 @@ func _nombres(j: Juego) -> void:
 
 func _poderes(c: Conjuro) -> void:
 	var ancho := 218.0
-	var x0 := size.x / 2.0 - ancho * Mago.gemas.size() / 2.0
+	var total := ancho * Mago.gemas.size()
+	var medio := size.x / 2.0
+	if Juego.actual.mochila.visible:  # le deja lugar al inventario
+		medio = minf(medio, size.x - PanelMochila.ANCHO - 8.0 - total / 2.0)
+	var x0 := medio - total / 2.0
 	var y := size.y - 92.0
 	for i in Mago.gemas.size():
 		var p: int = Mago.gemas[i]
@@ -168,7 +172,7 @@ func _poderes(c: Conjuro) -> void:
 			draw_rect(vacia, Color(0.07, 0.07, 0.12, 0.5))
 			draw_rect(vacia, Color(1, 1, 1, 0.15), false, 2.0)
 			_texto(vacia.position + Vector2(12, 33), Poderes.LETRAS[i], 28, Color(1, 1, 1, 0.3))
-			_texto(vacia.position + Vector2(46, 30), "sin gema (Tab)", 16, Color(1, 1, 1, 0.4))
+			_texto(vacia.position + Vector2(46, 30), "vacío (Tab)", 16, Color(1, 1, 1, 0.4))
 			continue
 		var va := c.figura != -1 or Poderes.se_mezcla(c.cadena, p)
 		var g := _golpe_tecla[p]
@@ -184,9 +188,27 @@ func _poderes(c: Conjuro) -> void:
 			_texto(caja.position + Vector2(12, 70), "mantener: " + Poderes.AL_MANTENER[p], 13, Color(1, 1, 1, 0.85))
 		else:
 			_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
-	_cadenas(c, Vector2(size.x / 2.0, y - 62))
+	_lugares(c, Vector2(medio, y - 19))
+	_cadenas(c, Vector2(medio, y - 66))
 	if c.racha > 0:
 		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
+
+
+## Cuántas cadenas entran: un hueco por lugar, que se llena con el color de cada una.
+func _lugares(c: Conjuro, centro: Vector2) -> void:
+	if c.limite == 0:
+		return
+	const PASO := 22.0
+	var n := maxi(c.limite, c.cadena.size())
+	var llena := c.completo()
+	for i in n:
+		var p := centro + Vector2((i - (n - 1) / 2.0) * PASO, 0)
+		draw_circle(p, 8.0, Color(0.05, 0.05, 0.09, 0.85))
+		if i < c.cadena.size():
+			draw_circle(p, 6.5, Poderes.COLORES[c.cadena[i]])
+		draw_arc(p, 8.0, 0, TAU, 20, AMARILLO if llena else Color(1, 1, 1, 0.45), 1.5, true)
+	if Mochila.puesto.baston.is_empty():
+		_texto(centro + Vector2(n * PASO / 2.0 + 10.0, 5), "sin bastón: más rápido", 14, Color(1, 0.6, 0.35))
 
 
 ## Lo que pasaría si tocás ese elemento ahora.

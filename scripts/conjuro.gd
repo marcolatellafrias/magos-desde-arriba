@@ -125,6 +125,11 @@ func completo() -> bool:
 	return limite > 0 and cadena.size() >= limite
 
 
+## Con la cadena llena, lo mantenido se puede seguir tocando: ya no crece, pero no se apaga.
+func _sostiene(poder: int) -> bool:
+	return modo == Poderes.MANTENIDO and poder == cadena[0]
+
+
 func calidad_de(t: float) -> int:
 	var n := maxf(1.0, roundf(t / periodo()))
 	return _calificar(t / periodo() - n, MARGEN_BIEN)
@@ -210,7 +215,7 @@ func presionar(poder: int) -> void:
 			racha = 0
 		espera_racha = -1.0
 		tiempo = 0.0
-	elif completo():
+	elif completo() and not _sostiene(poder):
 		llena.emit()
 		return
 	else:
@@ -262,12 +267,18 @@ func _juzgar() -> void:
 
 func _completar(dura: float) -> void:
 	var poder := figura
+	var calidad: int = _puntos.min()
+	if completo():
+		calidades[-1] = calidad
+		figura = -1
+		tiempo -= dura
+		cerrada.emit(poder, calidad)
+		return
 	var total := 0.0
 	for p in _puntos:
 		total += 1.6 if p == PERFECTO else 1.0
 	# Las figuras largas son más difíciles y valen más.
 	suma += total / _puntos.size() * (1.0 + 0.15 * notas().size())
-	var calidad: int = _puntos.min()
 	cadena.append(poder)
 	calidades.append(calidad)
 	figura = -1

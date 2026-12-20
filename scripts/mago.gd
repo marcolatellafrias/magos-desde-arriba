@@ -11,8 +11,11 @@ const JUNTA := 45.0  # lo que hay que juntarle a un caído con la curación alre
 const LENTO := 1.6  # cuánto se estira el pulso cuando le dan tiempo
 const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 
-static var gemas: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO]  # las que llevo, en el orden de las teclas; -1, lugar vacío
-static var baston := 2  # cuál llevo (ver Baston.LISTA)
+const ELEMENTOS := 4  # cuántos puede llevar, uno por tecla
+const ZAMARREO := 13.0  # un empujón así de fuerte te saca el bastón
+
+static var gemas: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO, -1]  # mis elementos, en el orden de las teclas; -1, lugar vacío
+static var baston := 1  # cuál llevo (ver Baston.LISTA); -1, ninguno
 
 var es_mio := true  # lo maneja esta máquina
 var bot := false  # …pero no yo
@@ -85,15 +88,41 @@ func _ready() -> void:
 		sonar("chof", 0.7, -4.0)
 		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
 	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
-	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("¡No entran más cadenas, lanzá!", Color.YELLOW))
+	conjuro.llena.connect(func() -> void: Juego.actual.hud.decir("No entran más: ¡lanzá!", Color.YELLOW))
 
 
 func _equipar() -> void:
 	if bot:
-		equipar(0, [Poderes.FUEGO])
+		equipar(0)
 	elif Red.jugadores.has(quien):
-		equipar(Red.jugadores[quien].baston, Red.jugadores[quien].gemas)
+		equipar(Red.jugadores[quien].baston)
 		vestir_ropa(Red.jugadores[quien].ropa)
+	ajustar()
+
+
+## Cuántas cadenas entran y a qué ritmo van, según lo que lleva y si le dieron tiempo.
+func ajustar() -> void:
+	if _soy_yo():
+		conjuro.limite = 0 if Mochila.sin_tope else Mochila.lugares()
+	if es_mio:
+		conjuro.demorar((LENTO if tiempo_extra > 0.0 else 1.0) * (Mochila.ritmo() if _soy_yo() else 1.0))
+
+
+## Tiene el pulso más lento porque le dieron tiempo.
+func con_tiempo() -> bool:
+	return tiempo_extra > 0.0 if es_mio else conjuro.lento > 1.2
+
+
+## El golpe le voló el bastón: queda tirado para el lado del empujón. Sin él, los aros van más rápido.
+func _perder_baston(impulso: Vector3) -> void:
+	var item: Dictionary = Mochila.puesto.baston
+	Mochila.puesto.baston = {}
+	Mochila.avisar()
+	ajustar()
+	var para := (impulso * Vector3(1, 0, 1)).normalized().rotated(Vector3.UP, randf_range(-0.7, 0.7))
+	Juego.actual.pedir("tira", [item, global_position + Vector3.UP * 1.3, global_position + para * randf_range(4.0, 6.0)])
+	sonar("golpe", 1.5, -4.0)
+	decir("¡Te volaron el bastón!", Color(1, 0.6, 0.3), 3)
 
 
 func _soy_yo() -> bool:
@@ -192,6 +221,8 @@ func recibir(dano: float, impulso: Vector3, de: int, quema: float, con: int, fue
 	if impulso.length() > 4.0:
 		_revoleado = 2.0
 	empujar(impulso)
+	if _soy_yo() and not Mochila.puesto.baston.is_empty() and impulso.length() * Mochila.factor("empuje") >= ZAMARREO:
+		_perder_baston(impulso)
 	raiz = maxf(raiz, clava)
 	if dano > 0.0:
 		_calma = 0.0
@@ -269,7 +300,7 @@ func curar(cuanto: float) -> void:
 func dar_tiempo(segundos: float) -> void:
 	if es_mio and not muerto:
 		tiempo_extra = maxf(tiempo_extra, segundos)
-		conjuro.demorar(LENTO)
+		ajustar()
 		decir("Tenés más tiempo: %d s" % roundi(segundos), Poderes.COLORES[Poderes.TIEMPO], 2)
 
 
@@ -281,7 +312,7 @@ func _caer(impulso: Vector3, con: int, cuanto: int, de: int) -> void:
 	junta = 0.0
 	morir_como(impulso, con, cuanto)
 	tiempo_extra = 0.0
-	conjuro.demorar(1.0)
+	ajustar()
 	espera_vida = Juego.actual.oleadas.activa
 	if espera_vida:
 		_alma = Efectos.alma()
@@ -338,7 +369,7 @@ func _sufrir(delta: float) -> void:
 	if tiempo_extra > 0.0:
 		tiempo_extra -= delta
 		if tiempo_extra <= 0.0:
-			conjuro.demorar(1.0)
+			ajustar()
 	prisa = maxf(0.0, prisa - delta)
 	furia = maxf(0.0, furia - delta)
 	_perdon -= delta
@@ -490,7 +521,7 @@ func _apuntar() -> void:
 
 
 func _process(delta: float) -> void:
-	_reloj.emitting = conjuro.lento > 1.0 and not muerto
+	_reloj.emitting = con_tiempo() and not muerto
 	if _alma != null:
 		_alma.global_position = global_position * Vector3(1, 0, 1)
 	bloqueo -= delta
@@ -684,9 +715,10 @@ func _al_sumar(poder: int, calidad: int) -> void:
 		Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[Poderes.VIDA], Aura.RADIO, 0.45, 0.3)
 		if Red.manda():
 			Juego.actual.hechizos.latido(self, n, 1.3 if perfecto else 1.0)
-	var o := Efectos.nucleo(poder, 0.17 if perfecto else 0.12)
-	_orbes.add_child(o)
-	o.global_position = mano()
+	if _orbes.get_children().filter(func(x: Node) -> bool: return not x.is_queued_for_deletion()).size() < n:  # llena y sostenida, no suma
+		var o := Efectos.nucleo(poder, 0.17 if perfecto else 0.12)
+		_orbes.add_child(o)
+		o.global_position = mano()
 	Juego.actual.efectos.onda(global_position * Vector3(1, 0, 1) + Vector3.UP * 0.05, Poderes.COLORES[poder], 1.0 + n * 0.4, 0.3, 0.12 + n * 0.05)
 
 

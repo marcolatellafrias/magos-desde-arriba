@@ -2,25 +2,33 @@ class_name Mochila
 ## Lo que llevo encima: lo puesto y la cuadrícula. Es de esta máquina; a los demás les llega sólo
 ## cómo me veo (`ropa`) y el bastón. Dura mientras el juego esté abierto.
 
-const COLUMNAS := 8
-const FILAS := 5
+const COLUMNAS := 6
+const FILAS := 7
+const LUGARES := 3  # de cadena, sin nada puesto
+const SIN_BASTON := 1.0 / 1.3  # los aros van más rápido
 
-static var puesto := {"baston": {"t": "baston2", "n": 1}, "tunica": {"t": "tunica0", "n": 1}, "botas": {"t": "botas0", "n": 1}, "anillo": {}, "collar": {}}
+static var puesto := {"baston": {"t": "baston1", "n": 1}, "cabeza": {"t": "sombrero0", "n": 1}, "tunica": {"t": "tunica0", "n": 1}, "botas": {"t": "botas0", "n": 1}, "anillo": {}, "collar": {}}
 ## Cada cosa guardada: {"item", "x", "y"}. Arranca con algo para probar las dos estaciones.
 static var guardado: Array[Dictionary] = []
 static var _empezo := false
+static var sin_tope := false  # para probar: cadenas sin límite
 
 
-static func empezar() -> void:
+## Cada vez que se arma la arena.
+static func empezar(prueba: bool) -> void:
 	if _empezo:
+		if puesto.baston.is_empty() and not guardado.any(func(g: Dictionary) -> bool: return Items.de(g.item).clase == Items.BASTON):
+			puesto.baston = Items.nuevo("baston0")  # quedó tirado en la arena de antes
+			avisar()
 		return
 	_empezo = true
-	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 1, 2)]:
+	sin_tope = prueba
+	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 1, 2), Items.nuevo("tiara")]:
 		agregar(i)
 
 
 static func ropa() -> Array:
-	return [puesto.tunica.get("t", "tunica0"), puesto.botas.get("t", "botas0")]
+	return [puesto.tunica.get("t", "tunica0"), puesto.botas.get("t", "botas0"), puesto.cabeza.get("t", "")]
 
 
 # --- La cuadrícula -----------------------------------------------------------
@@ -133,16 +141,35 @@ static func vestir(item: Dictionary) -> Dictionary:
 	return antes
 
 
-## Los demás ven qué bastón llevo y cómo estoy vestido. Las gemas que no entran vuelven a la bolsa.
+## Los demás ven qué bastón llevo y cómo estoy vestido.
 static func avisar() -> void:
-	var cual: int = Items.de(puesto.baston).cual
-	var entran := Baston.entran(cual)
-	var g := Mago.gemas.duplicate()
-	if g.size() > entran:
-		g = g.filter(func(p: int) -> bool: return p != -1).slice(0, entran)
-	while g.size() < entran:
-		g.append(-1)
-	Red.elegir(g, cual, ropa())
+	Red.elegir(Mago.gemas.duplicate(), -1 if puesto.baston.is_empty() else Items.de(puesto.baston).cual, ropa())
+
+
+## Cuántas cadenas entran en un hechizo.
+static func lugares() -> int:
+	var n := LUGARES
+	for i: Dictionary in puesto.values():
+		if not i.is_empty():
+			n += Items.de(i).get("lugares", 0)
+	return n
+
+
+## Cuánto se estira el pulso con lo que llevo.
+static func ritmo() -> float:
+	return factor("ritmo_propio") * (SIN_BASTON if puesto.baston.is_empty() else 1.0)
+
+
+## Si lo puedo juntar: entra en la cuadrícula, o es un bastón y tengo la mano vacía.
+static func puedo_juntar(item: Dictionary) -> bool:
+	return hay_lugar(item) or (puesto.baston.is_empty() and Items.de(item).clase == Items.BASTON)
+
+
+static func juntar(item: Dictionary) -> bool:
+	if puesto.baston.is_empty() and Items.de(item).clase == Items.BASTON:
+		vestir(item)
+		return true
+	return agregar(item)
 
 
 static func _dato(cual: String, si_no: Variant) -> Array:

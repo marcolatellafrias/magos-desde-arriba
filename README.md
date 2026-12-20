@@ -27,8 +27,8 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 ```
 Clic derecho      caminar
 Enter             empezar o cortar las rondas de bichos
-Q W E R           las gemas de tu bastón, una por tecla
-Tab               cambiar las gemas del bastón
+Q W E R           tus elementos, uno por tecla
+Tab               cambiar tus elementos
 I                 inventario: lo puesto y la mochila
 1 a 6             tomar o tirar una poción
 Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
@@ -36,7 +36,7 @@ Clic izquierdo    lanzar hacia el cursor
 Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
 H                 esconder la ayuda
 T                 con o sin círculo en el piso
-L                 hasta 3 cadenas, o sin límite
+L                 para probar: cadenas sin tope
 ```
 
 ## Cómo se conjura
@@ -45,6 +45,7 @@ Cada poder tiene su ritmo, dibujado en su tarjeta: punto es tocar, barra es mant
 Apretá cuando la línea entra en la franja de runas alrededor del mago.
 Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
 cuanto más larga, más fuerte, pero si errás te explota en la cara.
+Cuántas entran depende de tu equipo: 3 sin nada, y hasta 8 con lo mejor. Se ven como huecos arriba de los poderes.
 
 Fuego y Vida tienen dos hechizos: uno empieza con un toque y el otro manteniendo el primero hasta que la línea entra.
 El mantenido sigue prendido mientras sigas tocando el ritmo, y el clic lo termina.
@@ -66,8 +67,9 @@ Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
 
 ## Los elementos
 
-Cada elemento es una gema. Hay bastones de una, dos, tres y cuatro gemas.
-Hay una sola gema de cada elemento: si la tiene otro, no la podés usar.
+Llevás hasta cuatro elementos, y son tuyos: no dependen del bastón. Si uno lo tiene otro jugador, no lo podés usar.
+Un golpe fuerte te puede volar el bastón. Sin él seguís casteando, pero con los aros más rápidos y menos cadenas.
+Lo juntás pasando por arriba, y la telequinesis se lo trae al que lo perdió.
 
 **Ataques:** se mezclan entre ellos.
 

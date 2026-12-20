@@ -20,8 +20,8 @@ Para jugar juntos
 Controles
   Clic derecho      caminar
   Enter             empezar o cortar las rondas de bichos
-  Q W E R           las gemas de tu bastón, una por tecla (hay una sola de cada elemento)
-  Tab               cambiar las gemas del bastón
+  Q W E R           tus elementos, uno por tecla (hay una sola de cada elemento)
+  Tab               cambiar tus elementos
   I                 inventario: lo puesto y la mochila
   1 a 6             tomar o tirar una poción
   Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
@@ -29,13 +29,14 @@ Controles
   Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
   H                 esconder la ayuda
   T                 con o sin círculo en el piso
-  L                 hasta 3 cadenas, o sin límite
+  L                 para probar: cadenas sin tope
 
 Cómo se conjura
   Cada poder tiene su ritmo, dibujado en su tarjeta: punto es tocar, barra es mantener y soltar.
   Apretá cuando la línea entra en la franja de runas alrededor del mago.
   Al completar el ritmo se cierra una cadena. Podés lanzar, o seguir encadenando otro poder:
   cuanto más larga, más fuerte, pero si errás te explota en la cara.
+  Cuántas entran depende de tu equipo: 3 sin nada, y hasta 8 con lo mejor. Se ven como huecos arriba de los poderes.
 
   Fuego y Vida tienen dos hechizos: uno empieza con un toque y el otro manteniendo el primero
   hasta que la línea entra. El mantenido sigue prendido mientras sigas tocando el ritmo; el clic lo termina.
@@ -75,6 +76,10 @@ Cofres, pociones y herrería
   Los dos tienen el mismo minijuego: cada ingrediente tiene su ritmo y se tocan uno atrás del otro, con
   espacio o clic. Cuanto mejor lo hacés, mejor sale. Si sale muy mal, se pierde todo y te explota.
   Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
+
+El bastón
+  Un golpe fuerte te lo puede volar. Sin él seguís casteando, pero con los aros más rápidos y menos cadenas.
+  Lo juntás pasando por arriba. Con telequinesis sobre el bastón, se lo acercás al que lo perdió.
 
 Las rondas
   Con Enter vienen los bichos; otra vez Enter las corta.

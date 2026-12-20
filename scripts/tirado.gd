@@ -49,12 +49,20 @@ func _process(delta: float) -> void:
 	_cosa.rotation.y += delta * (1.2 + marcado * 3.0)
 
 
+## Sale volando de donde está hasta otro lado.
+func volar(hasta: Vector3) -> void:
+	_desde = global_position
+	_hasta = hasta
+	_t = 0.0
+	pedido = false
+
+
 func se_puede() -> bool:
 	return _t >= 1.0 and not pedido
 
 
 func usar() -> void:
-	if not Mochila.hay_lugar(item):
+	if not Mochila.puedo_juntar(item):
 		Juego.actual.hud.decir("No te entra", Color(1, 0.6, 0.35))
 		return
 	pedido = true

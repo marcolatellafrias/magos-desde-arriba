@@ -21,21 +21,27 @@ func correr() -> void:
 	if not host and p.size() == 1: j.pedir("toma", [p[0].numero])
 	await a_los(8.5); ver((M.cuantos("perdon") == 1) == (not host), "lo tiene el amigo")
 	# el amigo se cambia de ropa y de bastón
-	if not host: M.vestir(I.nuevo("salamandra")); M.vestir(I.nuevo("liebre")); M.vestir(I.nuevo("baston3"))
+	if not host: M.vestir(I.nuevo("salamandra")); M.vestir(I.nuevo("liebre")); M.vestir(I.nuevo("tiara")); M.vestir(I.nuevo("baston3"))
 	await a_los(10.0); var suyo = otro if host else yo
-	ver(suyo._ropa == ["salamandra", "liebre"] and red.jugadores[suyo.quien].baston == 3, "se lo ve cambiado: %s" % [suyo._ropa])
+	ver(suyo._ropa == ["salamandra", "liebre", "tiara"] and red.jugadores[suyo.quien].baston == 3, "se lo ve cambiado: %s" % [suyo._ropa])
 	if fotos: await retrato(suyo, "c_vestido_%s" % ("host" if host else "amigo"))
+	# al amigo le vuelan el bastón, y el host se lo trae
+	if not host: yo._a_salvo = 0.0; yo.recibir(5.0, Vector3(16, 4, 0), 0, 0.0, 0, 1.0, 0.0)
+	await a_los(10.5); ver(red.jugadores[suyo.quien].baston == -1 and suyo._baston.get_child_count() == 0, "se lo ve sin bastón")
+	await a_los(11.5); var b = j.tirados.values().filter(func(x): return x.item.t == "baston3"); ver(b.size() == 1, "quedó tirado")
+	if host and b.size() == 1: j.hechizos._agarrar(1, b[0].global_position, load("res://scripts/golpe.gd").con([2], 1.0))
+	await a_los(13.0); ver(red.jugadores[suyo.quien].baston == 3 and j.tirados.values().all(func(x): return x.item.t != "baston3"), "el host se lo trajo")
 	# poción de vuelta
-	await a_los(11.0); j.cursor_forzado = Vector3(0, 0, 8)
+	await a_los(13.5); j.cursor_forzado = Vector3(0, 0, 8)
 	if host: j.oleadas.alternar()
-	await a_los(12.0); if host: yo._a_salvo = 0.0; yo._perder_vida(999.0, Vector3.UP, 1, 2.0)
-	await a_los(13.0); ver(j.magos[1].espera_vida, "cayó el host")
+	await a_los(14.5); if host: yo._a_salvo = 0.0; yo._perder_vida(999.0, Vector3.UP, 1, 2.0)
+	await a_los(15.5); ver(j.magos[1].espera_vida, "cayó el host")
 	if not host:
 		yo._a_salvo = 30.0; yo.global_position = otro.global_position + Vector3(1, 0, 0); yo.destino = yo.global_position
 		M.agregar(I.nuevo("revivir", 1, 2)); yo.tomar(M.pocion("revivir")); ver(M.cuantos("revivir") == 0, "la gasta")
-	await a_los(14.0); ver(not j.magos[1].muerto and j.magos[1].vida > 30.0, "lo levantó la poción: %.0f" % j.magos[1].vida)
+	await a_los(16.5); ver(not j.magos[1].muerto and j.magos[1].vida > 30.0, "lo levantó la poción: %.0f" % j.magos[1].vida)
 	if host: j.oleadas.alternar()
-	await a_los(15.5); ver(not j.oleadas.activa, "se cortó")
-	await anotar(16.0)
+	await a_los(18.0); ver(not j.oleadas.activa, "se cortó")
+	await anotar(18.5)
 	print("fallas: ", fallas)
 	quit()

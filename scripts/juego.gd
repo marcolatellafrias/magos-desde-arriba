@@ -45,7 +45,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	if get_tree().get_script() == null:  # las pruebas no usan lo que eligió el jugador
 		Opciones.leer()
-	Mochila.empezar()
+	Mochila.empezar(get_tree().get_script() != null)
 	_ambiente()
 	_nivel()
 	sonidos = Sonidos.new()
@@ -94,7 +94,7 @@ func _ready() -> void:
 	capa.add_child(taller)
 	pausa = PanelPausa.new()
 	capa.add_child(pausa)
-	# La primera vez que se abre el juego, se elige la gemas.
+	# La primera vez que se abre el juego, se eligen los elementos.
 	inventario.visible = not _ya_eligio and get_tree().get_script() == null
 	_ya_eligio = true
 	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4), Vector3(-2.2, 0.1, -7.5), Vector3(2.2, 0.1, -7.5)]:
@@ -162,8 +162,11 @@ func atender(quien: int, que: String, d: Array) -> void:
 
 
 func _cae(item: Dictionary, desde: Vector3, hasta: Vector3) -> void:
-	if tirados.size() >= 60:  # el más viejo se pierde
-		Red.mundo("tomado", [tirados.keys()[0], 0])
+	if tirados.size() >= 60:  # el más viejo se pierde, si no es un bastón
+		for n: int in tirados:
+			if Items.de(tirados[n].item).clase != Items.BASTON:
+				Red.mundo("tomado", [n, 0])
+				break
 	var l := LADO / 2.0 - 2.6
 	Red.mundo("cae", [Red.nuevo_id(), item, desde, Vector3(clampf(hasta.x, -l, l), 0, clampf(hasta.z, -l, l))])
 
@@ -186,6 +189,16 @@ func _usable_en(punto: Vector3) -> Usable:
 			menos = lejos
 			mejor = u
 	return mejor
+
+
+## Sin bastón, pasar por arriba de uno alcanza para juntarlo.
+func _juntar_baston() -> void:
+	if not Mochila.puesto.baston.is_empty() or mago.muerto:
+		return
+	for t: Tirado in tirados.values():
+		if t.se_puede() and Items.de(t.item).clase == Items.BASTON and t.global_position.distance_to(mago.global_position) < 1.0:
+			t.usar()
+			return
 
 
 func _ir_a_usar() -> void:
@@ -379,13 +392,16 @@ func pasar(que: String, d: Array) -> void:
 			t.armar(d[0], d[1], d[2], d[3])
 			tirados[d[0]] = t
 			add_child(t)
+		"acerca":  # cuál, adónde: lo trae la telequinesis
+			if tirados.has(d[0]):
+				tirados[d[0]].volar(d[1])
 		"tomado":  # cuál, quién (0: nadie)
 			var t: Tirado = tirados.get(d[0])
 			if t == null:
 				return
 			tirados.erase(d[0])
 			if d[1] == Red.yo():
-				if Mochila.agregar(t.item):
+				if Mochila.juntar(t.item):
 					hud.decir("+ " + t.titulo, Color(1, 0.9, 0.6))
 					sonidos.tocar("chof", 1.4, -6.0)
 				else:
@@ -605,8 +621,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_H:
 			hud.ayuda = not hud.ayuda
 		elif evento.physical_keycode == KEY_L:
-			mago.conjuro.limite = 3 if mago.conjuro.limite == 0 else 0
-			hud.decir("Hasta 3 cadenas" if mago.conjuro.limite == 3 else "Cadenas sin límite", Color.WHITE)
+			Mochila.sin_tope = not Mochila.sin_tope
+			mago.ajustar()
+			hud.decir("Cadenas sin tope, para probar" if Mochila.sin_tope else "Cadenas según tu equipo: %d" % Mochila.lugares(), Color.WHITE)
 		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
 			mago.circulo.visible = not mago.circulo.visible
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
@@ -632,6 +649,7 @@ func _process(delta: float) -> void:
 		antes.marcado = 0.0
 	if mirado != null:
 		mirado.marcado = 1.0
+	_juntar_baston()
 	if _voy_a != null:
 		_ir_a_usar()
 	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto and not pausa.visible and _derecho:
