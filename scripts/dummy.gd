@@ -9,6 +9,8 @@ var lento := 0.0  # segundos que le quedan con el tiempo frenado
 var alza := 0.0  # segundos con los brazos en alto: está por pegar
 var _arena: CPUParticles3D
 var carga := {}  # hechizo que lleva encima si lo tiran con telequinesis
+var prisa := 0.0  # segundos que le quedan de lo que le salpicó una poción
+var furia := 0.0
 var bando := 0  # 0: bicho; si no, el mago que lo levantó de entre los muertos
 var indice := 0  # cuál es, para las otras máquinas
 var _copia := Copia.new()
@@ -84,6 +86,29 @@ func _saltar_descarga(dano: float, fuerza: float) -> void:
 	mejor.recibir(dano * 0.5, (mejor.global_position - global_position).normalized() * 4.0, Poderes.RAYO, fuerza * 0.5)
 
 
+## Lo salpicó una poción. Es la misma que toma un mago: al bicho también le hace bien, salvo que
+## la calma lo frena y la furia no le deja distinguir a los suyos.
+func pocima(tipo: String, cuanto: float) -> void:
+	match tipo:
+		"curar":
+			if Red.manda():
+				vida = minf(vida_max, vida + cuanto)
+		"prisa":
+			prisa = maxf(prisa, cuanto)
+		"fuerza":
+			furia = maxf(furia, cuanto)
+		"calma":
+			lento = maxf(lento, cuanto)
+
+
+func _salpicado(delta: float) -> void:
+	for e: Array in [[prisa, "prisa"], [furia, "fuerza"]]:
+		if e[0] > 0.0 and randf() < 6.0 * delta:
+			Juego.actual.efectos.chispas(global_position + Vector3.UP * randf_range(0.5, 1.8) * talla, Items.TIPOS[e[1]].color, 4, 2.5, 0.2, Vector3.UP)
+	prisa -= delta
+	furia -= delta
+
+
 func quemar(segundos: float) -> void:
 	if not muerto:
 		fuego = maxf(fuego, segundos)
@@ -124,6 +149,8 @@ func esconder() -> void:
 	ciego = 0.0
 	raiz = 0.0
 	lento = 0.0
+	prisa = 0.0
+	furia = 0.0
 	_mostrar_estados(0.0)
 	_arena.emitting = false
 	_colision.set_deferred("disabled", true)
@@ -197,6 +224,7 @@ func _physics_process(delta: float) -> void:
 	if muerto:
 		return
 	alza -= delta
+	_salpicado(delta)
 	pose = move_toward(pose, 1.6 if alza > 0.0 else 0.0, delta * (4.0 if alza > 0.0 else 9.0))
 	_arena.emitting = lento > 0.0
 	_mostrar_estados(delta)
@@ -232,7 +260,7 @@ func _physics_process(delta: float) -> void:
 
 ## Qué tan rápido vive: con el tiempo frenado, a un tercio.
 func _ritmo() -> float:
-	return 0.33 if lento > 0.0 else 1.0
+	return (0.33 if lento > 0.0 else 1.0) * (1.5 if prisa > 0.0 else 1.0)
 
 
 func _decidir(delta: float) -> void:

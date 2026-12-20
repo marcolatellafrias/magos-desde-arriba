@@ -12,6 +12,8 @@ static var _ya_eligio := false
 var mago: Mago  # el mío
 var magos := {}  # jugador -> Mago, el mío incluido
 var dummies: Array[Dummy] = []
+var frasco_en_mano := ""  # la poción cuya tecla está apretada
+var _desde_frasco := 0.0
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var inventario: PanelInventario
 var pausa: PanelPausa
@@ -155,6 +157,8 @@ func atender(quien: int, que: String, d: Array) -> void:
 		"tira":
 			if Items.vale(d[0]):
 				_cae(d[0], d[1], d[2])
+		"frasco":  # qué poción, qué tan buena, desde dónde, hasta dónde
+			Red.mundo("frasco", [Red.nuevo_id(), d[0], d[1], d[2], Frasco.tiro(d[2], d[3]), quien])
 		"revive":
 			if magos.has(d[0]):
 				var m: Mago = magos[d[0]]
@@ -456,6 +460,19 @@ func pasar(que: String, d: Array) -> void:
 		"espadazo":
 			if d[0] < dummies.size() and dummies[d[0]] is Espiritu:
 				(dummies[d[0]] as Espiritu).espadazo()
+		"frasco":  # id, qué poción, qué tan buena, dónde, velocidad, de quién
+			var f := Frasco.crear_frasco(d[1], d[2])
+			f.position = d[3]
+			f.tirador = d[5]
+			f.linear_velocity = d[4]
+			add_child(f)
+			registrar(f, d[0])
+			if magos.has(d[5]):
+				f.add_collision_exception_with(magos[d[5]])
+				magos[d[5]].pose = 1.3
+			sonidos.tocar("lanzar", 1.5, -10.0)
+		"rompe":
+			Frasco.mojar(d[0], d[1], d[2], d[3])
 		"sin_muertos":
 			if magos.has(d[0]):
 				magos[d[0]].decir("No hay muertos cerca del cursor", Poderes.COLORES[Poderes.NECROMANCIA].lightened(0.3), 1)
@@ -614,6 +631,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if taller.visible and evento is InputEventKey and not evento.echo and evento.physical_keycode == KEY_SPACE:
 		taller.tecla(evento.pressed)
 		return
+	if evento is InputEventKey and not evento.pressed and frasco_en_mano != "" and evento.physical_keycode == KEY_1 + Items.POCIONES.find(frasco_en_mano):
+		_soltar_frasco()
+		return
 	if evento is InputEventKey and not evento.echo:
 		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
 		if lugar != -1:
@@ -630,7 +650,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 			mochila.visible = not mochila.visible
 			inventario.hide()
 		elif evento.physical_keycode >= KEY_1 and evento.physical_keycode < KEY_1 + Items.POCIONES.size():
-			mago.tomar(Mochila.pocion(Items.POCIONES[evento.physical_keycode - KEY_1]))
+			frasco_en_mano = Items.POCIONES[evento.physical_keycode - KEY_1]
+			_desde_frasco = 0.0
 		elif evento.physical_keycode == KEY_TAB:
 			inventario.visible = not inventario.visible
 			mochila.hide()
@@ -644,6 +665,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 			mago.circulo.visible = not mago.circulo.visible
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
 	elif evento is InputEventMouseButton and evento.pressed:
+		if apunta_frasco() and evento.button_index == MOUSE_BUTTON_RIGHT:  # se arrepintió
+			frasco_en_mano = ""
+			return
 		if evento.button_index == MOUSE_BUTTON_LEFT:
 			if not mago.conjuro.activo() and mago.sosteniendo.is_empty() and _usable_en(cursor()) != null:
 				_voy_a = _usable_en(cursor())
@@ -655,7 +679,24 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_derecho = _voy_a == null
 
 
+## Un toque la toma; manteniendo se apunta, y al soltar vuela.
+func _soltar_frasco() -> void:
+	var g := Mochila.pocion(frasco_en_mano)
+	if apunta_frasco():
+		mago.tirar_frasco(g, cursor())
+	else:
+		mago.tomar(g)
+	frasco_en_mano = ""
+
+
+func apunta_frasco() -> bool:
+	return frasco_en_mano != "" and _desde_frasco > 0.2 and not mago.muerto and not Mochila.pocion(frasco_en_mano).is_empty()
+
+
 func _process(delta: float) -> void:
+	_desde_frasco += delta
+	if pausa.visible:
+		frasco_en_mano = ""
 	_marca -= delta
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_derecho = false

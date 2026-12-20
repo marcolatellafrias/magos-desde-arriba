@@ -228,7 +228,7 @@ func _draw() -> void:
 		else:
 			_icono(g.item, r.grow(-1))
 	_texto(Vector2(MARGEN, ALTO - 26), "Arrastrá para mover; soltá afuera para tirar.", 12, Color(1, 1, 1, 0.6))
-	_texto(Vector2(MARGEN, ALTO - 10), "Clic derecho: ponerse o tomar.", 12, Color(1, 1, 1, 0.6))
+	_texto(Vector2(MARGEN, ALTO - 10), "Clic derecho: ponerse o tomar. Mantené 1 a 6: tirar una poción.", 12, Color(1, 1, 1, 0.6))
 	if not _llevo.is_empty():
 		var c := _destino(raton)
 		var tam := Vector2(Items.tamano(_llevo.t)) * CELDA

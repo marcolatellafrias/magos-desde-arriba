@@ -23,7 +23,7 @@ Controles
   Q W E R           tus elementos, uno por tecla (hay una sola de cada elemento)
   Tab               cambiar tus elementos
   I                 inventario: lo puesto y la mochila
-  1 a 6             tomar o tirar una poción
+  1 a 6             pociones: un toque la toma; manteniendo apuntás, y al soltar vuela
   Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
   Clic izquierdo    lanzar hacia el cursor
   Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
@@ -78,6 +78,13 @@ Cofres, pociones y herrería
   Los bichos también dejan cosas.
   En el inventario (I) las cosas se arrastran; si las soltás afuera, quedan en el piso y las puede juntar otro.
   Clic derecho: ponerse algo o tomarlo. Con el mouse encima sale la tarjeta, que dice qué hace.
+  Cualquier poción se puede tomar o tirar. Tirada rinde un poco menos, pero moja a todos los que estén cerca
+  de donde se rompe, amigos o no. El clic derecho cancela el tiro.
+    Vida: cura, también a los bichos.   Prisa: todos más rápidos.
+    Furia: a un mago o a tu soldado le da fuerza; un bicho furioso les pega a los suyos.
+    Calma: al mago le alarga el pulso, al bicho lo frena.
+    Vuelta: levanta a los caídos; si no hay, a los bichos muertos, de tu lado.   Bomba: explota.
+  Mientras vuela es una cosa más: el viento la desvía, y con telequinesis la atajás y se la tirás a otro.
   En el caldero se hacen pociones, y en el yunque, bastones, anillos y mejoras para el bastón que llevás.
   Los dos tienen el mismo minijuego: cada ingrediente tiene su ritmo y se tocan uno atrás del otro, con
   espacio o clic. Cuanto mejor lo hacés, mejor sale. Si sale muy mal, se pierde todo y te explota.

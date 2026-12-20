@@ -23,7 +23,7 @@ static func empezar(prueba: bool) -> void:
 		return
 	_empezo = true
 	sin_tope = prueba
-	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 1, 2), Items.nuevo("tiara")]:
+	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 3, 2), Items.nuevo("fuerza", 2, 2), Items.nuevo("calma", 2, 2), Items.nuevo("revivir", 1, 2), Items.nuevo("bomba", 2, 2), Items.nuevo("tiara")]:
 		agregar(i)
 
 

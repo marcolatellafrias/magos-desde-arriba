@@ -30,7 +30,7 @@ Enter             empezar o cortar las rondas de bichos
 Q W E R           tus elementos, uno por tecla
 Tab               cambiar tus elementos
 I                 inventario: lo puesto y la mochila
-1 a 6             tomar o tirar una poción
+1 a 6             pociones: un toque la toma; manteniendo apuntás, y al soltar vuela
 Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
 Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir

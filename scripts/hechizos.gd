@@ -397,6 +397,10 @@ func _agarrar(quien: int, mira: Vector3, g: Golpe) -> void:
 	var a := Agarre.new()
 	var cuantos := mini(12, g.cadena.count(Poderes.TELEQUINESIS))
 	a.cosas = _mas_cercanos(mira, 2.5 + minf(6.0, g.potencia * 0.4), cuantos, false, quien)
+	# Una poción en el aire se ataja antes que cualquier otra cosa.
+	var vuelan := _mas_cercanos(mira, 4.5 + minf(4.0, g.potencia * 0.4), 200, false, quien).filter(func(n: Node3D) -> bool: return n is Frasco)
+	if not vuelan.is_empty():
+		a.cosas.assign(vuelan.slice(0, cuantos))
 	if a.cosas.is_empty():
 		Red.mundo("nada", [quien])
 		return

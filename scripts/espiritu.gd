@@ -133,7 +133,7 @@ func _pegar() -> void:
 			continue
 		if fuera.length() > 0.6 * talla + ancho and fuera.normalized().dot(dir) < 0.3:
 			continue
-		Juego.actual.hechizos.tocar(c, golpe, _d.dano, dir * (4.0 + 1.3 * golpe.potencia) + Vector3.UP * (1.0 + 0.5 * golpe.potencia), bando, dir)
+		Juego.actual.hechizos.tocar(c, golpe, _d.dano * (1.5 if furia > 0.0 else 1.0), dir * (4.0 + 1.3 * golpe.potencia) + Vector3.UP * (1.0 + 0.5 * golpe.potencia), bando, dir)
 		if primero == null:
 			primero = c
 	if primero != null:

@@ -74,6 +74,8 @@ func nacer(donde: Vector3) -> void:
 	_prepara = 0.0
 	_rodea = 0.0
 	lento = 0.0
+	prisa = 0.0
+	furia = 0.0
 	tirador = 0
 	bando = 0
 	piel_muerta = Color(0, 0, 0, 0)
@@ -146,7 +148,7 @@ func _rivales() -> Array[Cuerpo]:
 			if not m.muerto:
 				res.append(m)
 	for d in Juego.actual.dummies:
-		if not d.muerto and (d.bando == 0) != (bando == 0):
+		if d != self and not d.muerto and ((d.bando == 0) != (bando == 0) or (furia > 0.0 and bando == 0)):  # furioso, le pega a cualquiera
 			res.append(d)
 	return res
 
@@ -245,7 +247,7 @@ func levantar(segundos: float, donde: Vector3) -> void:
 
 
 func _pegar() -> void:
-	var dano: float = _d.dano
+	var dano: float = _d.dano * (1.5 if furia > 0.0 else 1.0)
 	var dir := ((_donde - global_position) * Vector3(1, 0, 1)).normalized()
 	match tipo:
 		BRUJO:

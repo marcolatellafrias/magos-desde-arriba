@@ -64,6 +64,8 @@ func _draw() -> void:
 	var centro := j.camara.unproject_position(j.mago.global_position + Vector3.UP * 0.9)
 	_poderes(j.mago.conjuro)
 	_pociones(j)
+	if j.apunta_frasco():
+		_punteria(j)
 	_nombres(j)
 	for m: Mago in j.magos.values():
 		if m.espera_vida:
@@ -112,7 +114,7 @@ func _draw() -> void:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
 			"Q W E R: tus elementos. Tab: cambiarlos. Esc: menú y jugar con amigos",
-			"I: inventario   ·   1 a 6: pociones   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
+			"I: inventario   ·   1 a 6: pociones (toque: tomar; mantener: apuntar y tirar)   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
@@ -147,6 +149,26 @@ func _pociones(j: Juego) -> void:
 		if e[0] > 0.0:
 			_texto(Vector2(18, y), "%s %d" % [Items.TIPOS[e[1]].nombre.trim_prefix("Poción de "), ceili(e[0])], 15, Items.TIPOS[e[1]].color)
 			y -= 20.0
+
+
+## Por dónde va a volar el frasco, y a quiénes va a mojar.
+func _punteria(j: Juego) -> void:
+	var g := Mochila.pocion(j.frasco_en_mano)
+	var color: Color = Items.TIPOS[g.item.t].color
+	var desde := j.mago.mano_alta()
+	var hasta := j.mago.hasta_donde(j.cursor())
+	var v := Frasco.tiro(desde, hasta)
+	var t := Frasco.vuelo(desde, hasta)
+	var arco := PackedVector2Array()
+	for i in 21:
+		var s := t * i / 20.0
+		arco.append(j.camara.unproject_position(desde + v * s + Vector3.DOWN * 0.5 * Frasco.GRAVEDAD * s * s))
+	draw_polyline(arco, Color(color, 0.8), 2.5, true)
+	var borde := PackedVector2Array()
+	for i in 33:
+		borde.append(j.camara.unproject_position(hasta + Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0)) * Frasco.radio(g.item.q)))
+	draw_colored_polygon(borde.slice(0, 32), Color(color, 0.16))
+	draw_polyline(borde, Color(color, 0.9), 2.5, true)
 
 
 ## Cómo se llama lo que tenés cerca en el piso, y lo que estás por tocar.

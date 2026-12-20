@@ -143,13 +143,9 @@ func decir(texto: String, color: Color, fuerza := 1) -> void:
 		Juego.actual.hud.decir(texto, color, fuerza)
 
 
-## Se toma una poción, o la tira. `g` es su lugar en la mochila.
-func tomar(g: Dictionary) -> void:
-	if muerto or g.is_empty():
-		return
-	var item: Dictionary = g.item
-	var cuanto: int = Items.de(item).valores[item.q - 1]
-	match item.t:
+## Lo que le hace una poción, tomada o de un frasco que se rompió cerca.
+func pocima(tipo: String, cuanto: float) -> void:
+	match tipo:
 		"curar":
 			curar(cuanto)
 		"prisa":
@@ -158,14 +154,39 @@ func tomar(g: Dictionary) -> void:
 			furia = maxf(furia, cuanto)
 		"calma":
 			dar_tiempo(cuanto)
+
+
+## Le saca el corcho y la revolea: cae donde apunta el cursor, hasta donde le da el brazo.
+func tirar_frasco(g: Dictionary, donde: Vector3) -> void:
+	if muerto or g.is_empty():
+		return
+	var item: Dictionary = g.item
+	Mochila.gastar_uno(g)
+	pose = 1.3
+	Juego.actual.pedir("frasco", [item.t, item.q, mano_alta(), hasta_donde(donde)])
+
+
+func mano_alta() -> Vector3:
+	return global_position + Vector3.UP * (1.9 + altura)
+
+
+func hasta_donde(donde: Vector3) -> Vector3:
+	var aca := global_position * Vector3(1, 0, 1)
+	return aca + ((donde - aca) * Vector3(1, 0, 1)).limit_length(Frasco.ALCANCE)
+
+
+## Se toma una poción; la bomba, siempre se tira. `g` es su lugar en la mochila.
+func tomar(g: Dictionary) -> void:
+	if muerto or g.is_empty():
+		return
+	var item: Dictionary = g.item
+	var cuanto: int = Items.de(item).valores[item.q - 1]
+	match item.t:
+		"curar", "prisa", "fuerza", "calma":
+			pocima(item.t, cuanto)
 		"bomba":
-			if conjuro.activo():
-				decir("Terminá el hechizo primero", Color(1, 0.7, 0.4))
-				return
-			var fuegos := []
-			fuegos.resize(cuanto)
-			fuegos.fill(Poderes.FUEGO)
-			_al_lanzar(fuegos, cuanto * 1.3, Conjuro.BIEN, false, Poderes.TOQUE)
+			tirar_frasco(g, Juego.actual.cursor())
+			return
 		"revivir":
 			var caido: Mago = null
 			for m: Mago in Juego.actual.magos.values():
