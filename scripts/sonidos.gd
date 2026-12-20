@@ -3,11 +3,18 @@ extends Node
 ## Sonidos hechos por código al arrancar, sin archivos.
 
 const FREC := 22050
+## Cómo se oye cuándo tocar. Se cambia con la V y queda en Opciones.
+enum { LATIDO, GUIA, ASPIRA, REDOBLE, NADA }
+const SENIALES := [["Latido", "marca todos los pulsos"], ["Guía", "un golpe justo en cada nota; más agudo, soltar"],
+	["Aspira", "crece hasta la nota y se corta justo ahí"], ["Redoble", "dos golpecitos de aviso, y el fuerte es la nota"],
+	["Sin señal", "sólo lo que tocás"]]
 
 var _sonidos := {}
 var _voces: Array[AudioStreamPlayer] = []
 var _turno := 0
 var _fondo := AudioStreamPlayer.new()
+var _aire := AudioStreamPlayer.new()
+var _faltaba := INF
 
 
 func _ready() -> void:
@@ -103,6 +110,21 @@ func _ready() -> void:
 	# El fondo de la cadena: 2 s justos de vueltas enteras, para que cierre sin salto.
 	_tono("carga", 2.0, func(t: float) -> float:
 		return (_sierra(49.0 * t) + _sierra(49.5 * t) + 0.6 * _sierra(73.5 * t) + 0.5 * _s(98, t) * (0.5 + 0.5 * _s(3, t))) * 0.2, true)
+	# El aire que se aspira: muchas ondas sueltas, todas de vueltas enteras.
+	var ondas := []
+	for i in 20:
+		ondas.append([roundf(130.0 * pow(5.5, i / 19.0) + randf() * 25.0), randf(), 1.0 / (1.0 + i * 0.12)])
+	_tono("aspira", 1.0, func(t: float) -> float:
+		var res := 0.0
+		for o: Array in ondas:
+			res += sin(TAU * (o[0] * t + o[1])) * o[2]
+		return res * 0.09, true)
+	_aire.stream = _sonidos["aspira"]
+	_aire.bus = "Magia"
+	_aire.volume_db = -80.0
+	_aire.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_aire)
+	_aire.play()
 	_fondo.stream = _sonidos["carga"]
 	_fondo.bus = "Magia"
 	_fondo.volume_db = -60.0
@@ -128,6 +150,26 @@ func cargar(cuanto: float, delta: float) -> void:
 	var meta := -60.0 if cuanto <= 0.0 else -21.0 + minf(cuanto, 6.0) * 2.2 + Opciones.volumen("carga")
 	_fondo.volume_db = move_toward(_fondo.volume_db, meta, delta * (160.0 if meta > _fondo.volume_db else 110.0))
 	_fondo.pitch_scale = lerpf(_fondo.pitch_scale, 1.0 + minf(cuanto, 9.0) * 0.11, minf(1.0, delta * 6.0))
+
+
+## Avisa la nota que viene. `va`: de 0 a 1, cuánto se acercó desde la anterior.
+func avisar(viene: Array, va: float) -> void:
+	var falta: float = viene[0]
+	var justo := _faltaba > 0.0 and falta <= 0.0 and _faltaba < 0.5
+	match Opciones.oido:
+		GUIA:
+			if justo:
+				tocar("latido", 1.7 if viene[1] == Conjuro.SOLTAR else 1.0, 0.0)
+		REDOBLE:
+			for aviso: float in [0.5, 0.25]:
+				if _faltaba > aviso and falta <= aviso and falta > 0.0:
+					tocar("latido", 1.7, -11.0 if aviso > 0.3 else -7.0)
+			if justo:
+				tocar("latido", 0.9, 1.0)
+	var sopla := Opciones.oido == ASPIRA and falta > 0.0 and falta < INF
+	_aire.volume_db = -32.0 + 25.0 * va + Opciones.volumen("aspira") if sopla else -80.0
+	_aire.pitch_scale = 0.6 + 0.9 * va * va
+	_faltaba = falta
 
 
 ## Sierra con pocos armónicos: áspera pero sin chillar.

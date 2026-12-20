@@ -254,6 +254,16 @@ func proximas() -> Array:
 	return res
 
 
+## Si hay algo para tocar a tiempo.
+func pide() -> bool:
+	return (activo() and (figura != -1 or rayo > 0.0 or not completo())) or (not activo() and espera_racha >= 0.0 and not completo())
+
+
+## La nota que viene: [cuánto falta en pulsos, TOCAR o SOLTAR]. Negativo, ya pasó pero todavía vale.
+func la_que_viene() -> Array:
+	return proximas()[0] if pide() else [INF, TOCAR]
+
+
 ## De 0 a 1, cuánto va de la nota que se está manteniendo (-1 si no hay).
 func mantenido() -> float:
 	if con_frase():

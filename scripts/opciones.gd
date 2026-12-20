@@ -1,7 +1,7 @@
 class_name Opciones
 ## Lo que cada uno elige en el menú de Escape. Se guarda en user://opciones.cfg.
 
-const RITMO := ["latido", "nota", "perfecto"]  # lo que suena para tocar a tiempo
+const RITMO := ["latido", "nota", "perfecto", "aspira"]  # lo que suena para tocar a tiempo
 
 static var ruta := "user://opciones.cfg"
 static var general := 1.0
@@ -10,6 +10,8 @@ static var hechizos := 1.0
 static var temblor := 1.0
 static var completa := false
 static var circulo := 0  # cómo se dibuja el ritmo: cuál de Circulo.ESTILOS
+static var oido := 0  # cómo se oye: cuál de Sonidos.SENIALES
+static var gesto := 0  # qué hace el mago: cuál de MagoCuerpo.GESTOS
 static var _leidas := false
 
 
@@ -25,6 +27,8 @@ static func leer() -> void:
 	hechizos = clampf(c.get_value("sonido", "hechizos", 1.0), 0.0, 1.0)
 	temblor = clampf(c.get_value("pantalla", "temblor", 1.0), 0.0, 1.0)
 	circulo = clampi(c.get_value("pantalla", "circulo", 0), 0, Circulo.ESTILOS.size() - 1)
+	oido = clampi(c.get_value("sonido", "oido", 0), 0, Sonidos.SENIALES.size() - 1)
+	gesto = clampi(c.get_value("pantalla", "gesto", 0), 0, MagoCuerpo.GESTOS.size() - 1)
 	completa = c.get_value("pantalla", "completa", false)
 	if completa:
 		poner_pantalla()
@@ -38,6 +42,8 @@ static func guardar() -> void:
 	c.set_value("pantalla", "temblor", temblor)
 	c.set_value("pantalla", "completa", completa)
 	c.set_value("pantalla", "circulo", circulo)
+	c.set_value("sonido", "oido", oido)
+	c.set_value("pantalla", "gesto", gesto)
 	c.save(ruta)
 
 

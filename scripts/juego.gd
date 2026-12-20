@@ -662,11 +662,15 @@ func _unhandled_input(evento: InputEvent) -> void:
 			mago.ajustar()
 			hud.decir("Maná infinito, para probar" if Mochila.sin_tope else "Maná según tu equipo: %d" % Mochila.mana(), Color.WHITE)
 		elif evento.physical_keycode == KEY_C:  # cómo se ve el ritmo; con Shift, para atrás
-			Opciones.circulo = posmod(Opciones.circulo + (-1 if evento.shift_pressed else 1), Circulo.ESTILOS.size())
-			Opciones.guardar()
+			Opciones.circulo = _otro("Piso", Circulo.ESTILOS, Opciones.circulo, evento)
 			mago.circulo.visible = true
-			hud.callar()
-			hud.decir("%d de %d · %s: %s" % [Opciones.circulo + 1, Circulo.ESTILOS.size(), Circulo.ESTILOS[Opciones.circulo][0], Circulo.ESTILOS[Opciones.circulo][1]], Color.WHITE)
+			Opciones.guardar()
+		elif evento.physical_keycode == KEY_V:  # cómo se oye
+			Opciones.oido = _otro("Oído", Sonidos.SENIALES, Opciones.oido, evento)
+			Opciones.guardar()
+		elif evento.physical_keycode == KEY_B:  # qué hace el mago
+			Opciones.gesto = _otro("Cuerpo", MagoCuerpo.GESTOS, Opciones.gesto, evento)
+			Opciones.guardar()
 		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
 			mago.circulo.visible = not mago.circulo.visible
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)
@@ -685,6 +689,14 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_marca = 0.0
 			_voy_a = _usable_en(cursor()) if not mago.conjuro.activo() else null
 			_derecho = _voy_a == null
+
+
+## El que sigue de una lista de formas, o el de antes con Shift. Lo dice en pantalla.
+func _otro(que: String, lista: Array, va: int, evento: InputEventKey) -> int:
+	va = posmod(va + (-1 if evento.shift_pressed else 1), lista.size())
+	hud.callar()
+	hud.decir("%s %d de %d · %s: %s" % [que, va + 1, lista.size(), lista[va][0], lista[va][1]], Color.WHITE)
+	return va
 
 
 ## Un toque la toma; manteniendo se apunta, y al soltar vuela.

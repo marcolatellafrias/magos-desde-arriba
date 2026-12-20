@@ -28,7 +28,9 @@ Controles
   Clic izquierdo    lanzar hacia el cursor
   Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
   H                 esconder la ayuda
-  C                 cambia cómo se ve el ritmo en el piso (Shift+C, para atrás)
+  C                 cambia cómo se ve el ritmo en el piso
+  V                 cambia cómo se oye
+  B                 cambia los gestos con que lo marca el mago (con Shift, las tres van para atrás)
   T                 con o sin círculo en el piso
   L                 para probar: maná infinito
 

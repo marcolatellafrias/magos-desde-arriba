@@ -14,6 +14,11 @@ const ASPECTOS := [
 		"barba": Color(0.2, 0.17, 0.18), "trenzas": false, "gorro": 1.25, "ala": 0.85},
 	{"tunica": Color(0.8, 0.74, 0.6), "capa": Color(0.2, 0.5, 0.55), "forro": Color(0.95, 0.9, 0.75), "ribete": Color(0.6, 0.4, 0.75),
 		"barba": Color(0.55, 0.42, 0.28), "trenzas": true, "gorro": 0.85, "ala": 1.1}]
+## Cómo marca el ritmo. Se cambia con la B y queda en Opciones.
+enum { QUIETO, BASTON, PALMAS, DIRECTOR, RESPIRA }
+const GESTOS := [["Como siempre", "estira los brazos al tocar"], ["Bastón", "lo levanta, y cae justo en la nota"],
+	["Palmas", "los brazos se cierran y chocan en la nota"], ["Director", "los brazos van de lado a lado; la nota está en la punta"],
+	["Respira", "se encoge, y en la nota se estira"]]
 const ARENA := Color(0.74, 0.63, 0.46)
 const CUERO := Color(0.36, 0.22, 0.14)
 const PIEL := Color(0.9, 0.7, 0.55)
@@ -40,6 +45,9 @@ var _venia := 0.0  # desde qué altura cae
 var _cruce := 0.0
 var _patada := 0.0
 var _flexiona := 0.0
+var gesto_va := 0.0  # de 0 a 1, cuánto se acercó la nota que viene
+var gesto_vale := 0.0  # cuánto manda el gesto sobre lo demás
+var lado := 1.0  # para qué lado va el director
 var _dobla := Vector2.ZERO  # cuánto se van para atrás el gorro y la barba
 var _dobla_v := Vector2.ZERO
 var ascenso := Ascenso.new()
@@ -443,6 +451,42 @@ func _flotar(delta: float) -> void:
 			_venia = 0.0
 
 
+## Marca el ritmo con el cuerpo. La regla es una: el gesto termina justo en la nota, sea tocar o soltar.
+func _gesticular() -> void:
+	var va := gesto_va
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var brazo: Node3D = partes[["brazo_i", "brazo_d"][i]]
+		var giro := brazo.rotation
+		var codo: float = _codos[i].rotation.x
+		match Opciones.gesto:
+			BASTON:  # sube despacio y cae de golpe
+				var alto := smoothstep(0.0, 0.7, va) * (1.0 - pow(clampf((va - 0.82) / 0.18, 0.0, 1.0), 2.0))
+				giro = Vector3(0.9 + 2.1 * alto, 0, s * lerpf(-0.12, 0.45, alto))
+				codo = 0.1 + 0.3 * (1.0 - alto)
+				if i == 0:
+					modelo.rotation.x += lerpf(-0.05, 0.03, alto) * gesto_vale
+			PALMAS:  # abiertos de par en par, se cierran y chocan
+				var cierra := va * va
+				giro = Vector3(lerpf(0.25, 1.5, cierra), 0, s * lerpf(1.6, -0.3, cierra))
+				codo = 0.15
+			DIRECTOR:  # de un lado al otro: en la punta está la nota
+				var donde := lado * cos(PI * pow(va, 1.6))
+				giro = Vector3(1.5, 0.95 * donde, s * 0.12)
+				codo = 0.25
+			RESPIRA:  # se encoge, y en la nota se estira
+				var junta := smoothstep(0.0, 0.85, va) * (1.0 - smoothstep(0.88, 1.0, va))
+				giro = Vector3(0.5 + 0.7 * junta, 0, s * lerpf(0.75, 0.05, junta))
+				codo = 0.3 + 1.3 * junta
+				if i == 0:
+					modelo.position.y -= 0.03 * junta * gesto_vale
+					modelo.rotation.x -= 0.06 * junta * gesto_vale
+			_:
+				return
+		brazo.rotation = brazo.rotation.lerp(giro, gesto_vale)
+		_codos[i].rotation.x = lerpf(_codos[i].rotation.x, codo, gesto_vale)
+
+
 func _animar(delta: float) -> void:
 	_flotar(delta)
 	for nombre: String in ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]:
@@ -479,6 +523,8 @@ func _animar(delta: float) -> void:
 		brazo.rotation.z = s * (0.08 + abierto * (0.75 + 0.25 * cruce + ola + 0.45 * ascenso.desatado + 0.75 * ascenso.ascendido))
 		brazo.rotation.x += abierto * 0.35
 		_codos[i].rotation.x = 0.25 + abierto * 0.7 + clampf(pose, 0.0, 1.0) * 0.1
+	if gesto_vale > 0.0 and caido <= 0.0:
+		_gesticular()
 	# Ascendido, tira la cabeza para atrás.
 	partes["cabeza"].rotation.x = 0.4 * ascenso.ascendido * (1.0 - clampf(pose, 0.0, 1.0) * 0.6)
 	# El gorro y la barba van atrasados, como un resorte.

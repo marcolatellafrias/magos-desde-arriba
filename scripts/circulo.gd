@@ -256,7 +256,7 @@ func actualizar(c: Conjuro, donde: Vector3, delta: float) -> void:
 
 	var aros := PackedFloat32Array()
 	var cola := Vector2(-1, -1)
-	if andando and (c.figura != -1 or c.rayo > 0.0 or not c.completo()):
+	if c.pide():
 		var antes := 0.0
 		for n: Array in c.proximas():
 			if n[0] < 1.45 and aros.size() < MAX_AROS:

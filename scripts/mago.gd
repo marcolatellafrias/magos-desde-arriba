@@ -59,6 +59,8 @@ var _orbes := Node3D.new()
 var circulo := Circulo.new()
 var _luz := OmniLight3D.new()
 var _zumbido: AudioStreamPlayer
+var _faltaba := INF  # para la nota que viene, en pulsos
+var _tramo := 1.0  # entre la anterior y ésa
 
 
 func _ready() -> void:
@@ -99,7 +101,9 @@ func _ready() -> void:
 	conjuro.no_va.connect(func(poder: int) -> void:
 		sonar("chof", 0.7, -4.0)
 		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
-	conjuro.pulso.connect(func(fuerte: bool) -> void: Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
+	conjuro.pulso.connect(func(fuerte: bool) -> void:
+		if Opciones.oido == Sonidos.LATIDO:
+			Juego.actual.sonidos.tocar("latido", 1.0 if fuerte else 1.4, -3.0 if fuerte else -13.0))
 	conjuro.seco.connect(func() -> void:
 		sonar("puf", 1.5, -10.0)
 		Juego.actual.hud.sin_mana())
@@ -575,6 +579,7 @@ func _process(delta: float) -> void:
 	else:
 		conjuro.seguir(delta)
 	circulo.actualizar(conjuro, global_position, delta)
+	_marcar(delta)
 	_sostener(delta)
 	# Los poderes cargados giran alrededor, cada vez más rápido y más inestables.
 	var n := conjuro.cadena.size()
@@ -601,6 +606,26 @@ func _process(delta: float) -> void:
 	_luz.position.y = 1.4 + altura
 	_luz.light_energy = move_toward(_luz.light_energy, n * 0.7 + maxf(0.0, mantiene) * 4.0, delta * 12.0)
 	pose = move_toward(pose, 1.5 if mantiene >= 0.0 else (0.75 * (1.0 - clampf(altura * 3.0, 0.0, 1.0)) if conjuro.activo() else 0.0), delta * 5.0)
+
+
+## Cuánto se acercó la nota que viene desde la anterior: lo siguen los gestos y el oído.
+func _marcar(delta: float) -> void:
+	var viene := conjuro.la_que_viene()
+	var falta: float = viene[0]
+	if falta == INF:
+		_tramo = 1.0
+	elif falta > _faltaba + 0.05 or _faltaba == INF:  # empezó otra
+		_tramo = clampf(falta, 0.25, 1.0)
+		lado = -lado
+	if Opciones.gesto == BASTON and _faltaba > 0.0 and _faltaba < 0.5 and falta <= 0.0 and altura < 0.3:
+		var pie := _baston.global_position * Vector3(1, 0, 1) + Vector3.UP * 0.1
+		Juego.actual.efectos.chispas(pie, Color(1, 0.9, 0.7), 8, 3.0, 0.12, Vector3.UP)
+		Juego.actual.efectos.humo(pie, 4, 0.25, Color(0.5, 0.46, 0.42))
+	_faltaba = falta
+	gesto_va = 0.0 if falta == INF else clampf(1.0 - falta / _tramo, 0.0, 1.0)
+	gesto_vale = move_toward(gesto_vale, 1.0 if conjuro.activo() and falta < INF and bloqueo <= 0.0 else 0.0, delta * 7.0)
+	if _soy_yo():
+		Juego.actual.sonidos.avisar(viene, gesto_va)
 
 
 ## Lo que se prende manteniendo vive mientras viva la cadena.
