@@ -38,8 +38,14 @@ Cómo se conjura
   cuanto más larga, más fuerte, pero si errás te explota en la cara.
   Cuántas entran depende de tu equipo: 3 sin nada, y hasta 8 con lo mejor. Se ven como huecos arriba de los poderes.
 
-  Fuego y Vida tienen dos hechizos: uno empieza con un toque y el otro manteniendo el primero
-  hasta que la línea entra. El mantenido sigue prendido mientras sigas tocando el ritmo; el clic lo termina.
+  Algunos elementos tienen variantes: hacé clic en su recuadro, abajo, y elegí cuál sale con esa tecla.
+    Fuego  bola que explota            un toque
+           anillo que gira             mantener y soltar a tiempo; sigue mientras toques el ritmo; el clic lo termina
+           rayo que crece solo         mantener; soltalo antes de que se recaliente, a los 9 segundos
+           rayo a ritmo                mantener, y clic en cada pulso para hacerlo más fuerte; errar lo achica,
+                                       y tres errores seguidos te explotan
+    Vida   cura o revive, o cura alrededor (mantener)
+  A un rayo prendido le podés sumar otros ataques a tiempo. Cuanto más fuerte, más te cuesta girar y más te empuja.
 
   Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
   Los demás lo modifican: cuantos más, más se nota.

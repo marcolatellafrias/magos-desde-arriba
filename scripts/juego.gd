@@ -668,6 +668,8 @@ func _unhandled_input(evento: InputEvent) -> void:
 		if apunta_frasco() and evento.button_index == MOUSE_BUTTON_RIGHT:  # se arrepintió
 			frasco_en_mano = ""
 			return
+		if not mago.conjuro.activo() and evento.button_index == MOUSE_BUTTON_LEFT and hud.clic(evento.position):
+			return
 		if evento.button_index == MOUSE_BUTTON_LEFT:
 			if not mago.conjuro.activo() and mago.sosteniendo.is_empty() and _usable_en(cursor()) != null:
 				_voy_a = _usable_en(cursor())

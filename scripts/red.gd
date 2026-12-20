@@ -11,8 +11,8 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.10"
-const MENSAJES := "0.10"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
+const VERSION := "0.11"
+const MENSAJES := "0.11"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden

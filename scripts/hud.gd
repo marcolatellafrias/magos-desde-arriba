@@ -11,6 +11,7 @@ var _textos: Array[Dictionary] = []
 var _numeros: Array[Dictionary] = []
 var _golpe_tecla: Array[float] = []
 var _encandila := 0.0
+var _abierta := -1  # el recuadro que está mostrando sus variantes
 var _cierre := 0.0  # destello de la última cadena que se cerró
 var _fogonazo := Color(0, 0, 0, 0)
 var _fuente: Font
@@ -118,7 +119,7 @@ func _draw() -> void:
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
-			"Fuego y Vida tienen dos hechizos: un toque, o mantener el primero. El mantenido dura mientras sigas el ritmo",
+			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene cuatro, Vida dos",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
 			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
@@ -180,13 +181,67 @@ func _nombres(j: Juego) -> void:
 		_centrado(j.camara.unproject_position(j.mirado.global_position + Vector3.UP * (1.2 if j.mirado is Tirado else 2.0)), j.mirado.titulo, 17, AMARILLO)
 
 
-func _poderes(c: Conjuro) -> void:
-	var ancho := 218.0
-	var total := ancho * Mago.gemas.size()
+const CARTA := 218.0
+
+## El recuadro de cada tecla.
+func _carta(i: int) -> Rect2:
+	var total := CARTA * Mago.gemas.size()
 	var medio := size.x / 2.0
 	if Juego.actual.mochila.visible:  # le deja lugar al inventario
 		medio = minf(medio, size.x - PanelMochila.ANCHO - 8.0 - total / 2.0)
-	var x0 := medio - total / 2.0
+	return Rect2(medio - total / 2.0 + i * CARTA + 4, size.y - 92.0, CARTA - 8, 78)
+
+
+## Los renglones del menú de variantes, de abajo para arriba.
+func _opcion(i: int, k: int) -> Rect2:
+	var c := _carta(i)
+	return Rect2(c.position.x, c.position.y - 8.0 - 34.0 * (k + 1), maxf(c.size.x, 236.0), 34)
+
+
+## Un clic en la pantalla: abre el menú de un recuadro, o elige. Devuelve si lo usó.
+func clic(donde: Vector2) -> bool:
+	if _abierta != -1:
+		var i := _abierta
+		_abierta = -1
+		var modos := Poderes.modos(Mago.gemas[i]) if Mago.gemas[i] != -1 else []
+		for k in modos.size():
+			if _opcion(i, k).has_point(donde):
+				Mago.variantes[Mago.gemas[i]] = modos[k]
+				_golpe_tecla[Mago.gemas[i]] = 1.0
+				Juego.actual.sonidos.tocar("nota", 1.5, -10.0)
+				return true
+		if _carta(i).has_point(donde):
+			return true
+	for i in Mago.gemas.size():
+		if Mago.gemas[i] != -1 and Poderes.VARIANTES.has(Mago.gemas[i]) and _carta(i).has_point(donde):
+			_abierta = i
+			return true
+	return false
+
+
+func _menu(c: Conjuro) -> void:
+	if _abierta == -1:
+		return
+	var p: int = Mago.gemas[_abierta]
+	if c.activo() or p == -1 or not Poderes.VARIANTES.has(p):
+		_abierta = -1
+		return
+	var modos := Poderes.modos(p)
+	var color: Color = Poderes.COLORES[p]
+	var raton := get_local_mouse_position()
+	for k in modos.size():
+		var r := _opcion(_abierta, k)
+		var puesta: bool = modos[k] == c.variante(p)
+		draw_rect(r, Color(0.07, 0.07, 0.12, 0.95).lerp(color, 0.35 if puesta else 0.15 if r.has_point(raton) else 0.0))
+		escribir(self, r.position + Vector2(16, 17), Conjuro.empieza(p, modos[k]), -1, 20.0, 1.0)
+		_texto(r.position + Vector2(74, 22), Poderes.dice(p, modos[k]), 15, Color.WHITE if puesta else Color(1, 1, 1, 0.75))
+	draw_rect(_opcion(_abierta, modos.size() - 1).merge(_opcion(_abierta, 0)), Color(color, 0.8), false, 2.0)
+
+
+func _poderes(c: Conjuro) -> void:
+	var ancho := CARTA
+	var x0 := _carta(0).position.x - 4.0
+	var medio := x0 + ancho * Mago.gemas.size() / 2.0
 	var y := size.y - 92.0
 	for i in Mago.gemas.size():
 		var p: int = Mago.gemas[i]
@@ -206,21 +261,22 @@ func _poderes(c: Conjuro) -> void:
 		_texto(caja.position + Vector2(12, 33), Poderes.LETRAS[i], 28, color.lerp(Color.WHITE, g))
 		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE if va else Color(1, 1, 1, 0.4))
 		var toca := c.indice if c.figura == p else -1
-		if c.cadena.is_empty() and Poderes.AL_MANTENER.has(p):  # dos hechizos, cada uno con su dibujo
-			var cual := -1  # el que se está tocando
-			if toca != -1:
-				cual = Poderes.MANTENIDO if c.modo == Poderes.MANTENIDO or (c.duda and c.mantenido() >= 0.0) else Poderes.TOQUE
-			for modo: int in [Poderes.TOQUE, Poderes.MANTENIDO]:
-				var donde := caja.position + Vector2(16, 48 + 18 * modo)
-				var claro := 0.9 if cual == -1 or cual == modo else 0.3
-				escribir(self, donde, Conjuro.empieza(p, modo), toca if cual == modo else -1, 20.0, claro)
-				_texto(donde + Vector2(50, 5), Poderes.AL_MANTENER[p] if modo == Poderes.MANTENIDO else Poderes.SOLO[p], 14, Color(1, 1, 1, claro))
-		else:
-			var notas := [[0.0, Conjuro.TOCAR]] + c.notas_de(c.cadena.size(), p)
-			escribir(self, caja.position + Vector2(ancho - 24 - notas[-1][0] * 26.0, 24), notas, toca)
-			_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
+		var notas := [[0.0, Conjuro.TOCAR]] + c.notas_de(c.cadena.size(), p)
+		if c.cadena.is_empty():
+			notas = Conjuro.empieza(p, c.variante(p))
+			if Poderes.VARIANTES.has(p):  # flechita: hay más para elegir
+				var f := Vector2(caja.end.x - 16, caja.end.y - 14)
+				draw_colored_polygon(PackedVector2Array([f + Vector2(-6, 4), f + Vector2(6, 4), f + Vector2(0, -4)]), Color(1, 1, 1, 0.6))
+		elif c.rayo > 0.0 and p == c.cadena[0]:
+			notas = [[0.0, Conjuro.EMPUJAR]] if c.modo == Poderes.RAYO_PULSO else [[0.0, Conjuro.TOCAR], [2.0, Conjuro.SOLTAR]]
+		var largo := 0.0
+		for n: Array in notas:
+			largo = maxf(largo, n[0])
+		escribir(self, caja.position + Vector2(ancho - 24 - largo * 26.0, 24), notas, toca)
+		_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
 	_lugares(c, Vector2(medio, y - 19))
 	_cadenas(c, Vector2(medio, y - 66))
+	_menu(c)
 	if c.racha > 0:
 		_texto(Vector2(x0 + ancho * Mago.gemas.size() + 14, y + 44), "racha x%d" % c.racha, 20, AMARILLO)
 
@@ -246,7 +302,9 @@ func _lugares(c: Conjuro, centro: Vector2) -> void:
 func _que_haria(c: Conjuro, p: int) -> String:
 	var cadena := c.cadena
 	if cadena.is_empty():
-		return Poderes.SOLO[p]
+		return Poderes.dice(p, c.variante(p))
+	if c.rayo > 0.0 and p == cadena[0]:
+		return "clic al pulso: más fuerte" if c.modo == Poderes.RAYO_PULSO else "soltala antes de que explote"
 	if not Poderes.se_mezcla(cadena, p):
 		return "no se mezcla"
 	if c.modo == Poderes.MANTENIDO and p == cadena[0]:
@@ -269,7 +327,8 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 		lista.append(c.figura)
 	if lista.is_empty():
 		return
-	var modo := Poderes.MANTENIDO if c.duda and c.mantenido() >= 0.0 else c.modo
+	var modo := c.modo
+	var fuerza := roundi(c.rayo)
 	var golpes := Poderes.golpes(lista, modo)
 	const PASO := 26.0
 	const ENTRE := 14.0
@@ -280,9 +339,9 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 	for g: Array in golpes:
 		var w := -ENTRE
 		for p: int in g:
-			w += _notas(c, modo, va, p) * PASO + 30.0 + ENTRE
+			w += _notas(c, va, p) * PASO + 30.0 + ENTRE
 			va += 1
-		w = maxf(w, _fuente.get_string_size(Poderes.leer(g, modo), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+		w = maxf(w, _fuente.get_string_size(Poderes.leer(g, modo, fuerza), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
 		anchos.append(w)
 		largo += w + APARTE
 	# Si no entra, se corre: lo último siempre se ve.
@@ -295,13 +354,13 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 		var tono: Color = Poderes.COLORES[g[0]]
 		draw_rect(fondo, Color(0.05, 0.05, 0.09, 0.78))
 		draw_rect(fondo, Color(tono, 0.85 if gi == golpes.size() - 1 else 0.45), false, 2.0)
-		_texto(Vector2(x, y - 28), Poderes.leer(g, modo), 14, Color(1, 1, 1, 0.95))
+		_texto(Vector2(x, y - 28), Poderes.leer(g, modo, fuerza), 14, Color(1, 1, 1, 0.95))
 		if gi > 0:
 			_texto(Vector2(x - 12 - APARTE / 2.0 - 1, y + 5), "›", 22, Color(1, 1, 1, 0.8))
 		var cx := x + 15.0
 		for p: int in g:
 			var color: Color = Poderes.COLORES[p]
-			var total: int = _notas(c, modo, k, p) + 1
+			var total: int = _notas(c, k, p) + 1
 			var cerrada := k < c.cadena.size()
 			var hechas: int = total if cerrada else c.indice + 1
 			var fin := cx + (total - 1) * PASO
@@ -325,8 +384,8 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 
 
 ## Cuántas notas después de la primera tiene ese eslabón.
-func _notas(c: Conjuro, modo: int, k: int, p: int) -> int:
-	return Conjuro.MANTENER[p].size() if modo == Poderes.MANTENIDO and k == 0 else c.notas_de(k, p).size()
+func _notas(c: Conjuro, k: int, p: int) -> int:
+	return c.notas_de(k, p).size()
 
 
 ## Contorno de píldora alrededor de los eslabones.
@@ -338,13 +397,16 @@ func _marco(x0: float, x1: float, y: float, r: float, color: Color, grueso: floa
 		draw_line(Vector2(x0, y + r), Vector2(x1, y + r), color, grueso, true)
 
 
-## Un ritmo escrito en `lienzo`, desde `inicio`: punto = tocar, barra = mantener.
+## Un ritmo escrito en `lienzo`, desde `inicio`: punto = tocar, barra = mantener, anillo = clic.
 func escribir(lienzo: CanvasItem, inicio: Vector2, notas: Array, va := -1, paso := 26.0, claro := 1.0) -> void:
 	for i in notas.size():
 		var donde := inicio + Vector2(notas[i][0] * paso, 0)
 		var color := Color(1, 1, 1, claro * (1.0 if i <= va else 0.7))
 		if notas[i][1] == Conjuro.SOLTAR:
 			lienzo.draw_line(inicio + Vector2(notas[i - 1][0] * paso, 0), donde, color, 6.0)
+		elif notas[i][1] == Conjuro.EMPUJAR:
+			lienzo.draw_circle(donde, 6.5, Color(0.07, 0.07, 0.12))
+			lienzo.draw_arc(donde, 5.0, 0, TAU, 20, color, 2.0, true)
 		elif i + 1 == notas.size() or notas[i + 1][1] == Conjuro.TOCAR:  # la que se mantiene es sólo barra
 			lienzo.draw_circle(donde, 4.5, color)
 

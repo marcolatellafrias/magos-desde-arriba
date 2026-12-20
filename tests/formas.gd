@@ -22,10 +22,9 @@ func correr() -> void:
 	var m = j.mago; var c = m.conjuro
 	# toque o mantener
 	await vaciar(); await figura(F); ver(c.cadena == [F] and c.modo == 0, "un toque: bola")
-	await vaciar(); await mantener(F, "w_mantiene"); ver(c.cadena == [F] and c.modo == 1, "mantener: anillo %s %d" % [c.cadena, c.modo])
-	await vaciar(); await tecla(F); await esperar(c.periodo()); await tecla(V); ver(c.modo == 0 and c.cadena == [F] and c.figura == V, "apretar otra tecla resuelve la duda"); c.cortar()
+	await vaciar(); c.elegidas[F] = 1; await mantener(F, "w_mantiene"); ver(c.cadena == [F] and c.modo == 1, "mantener: anillo %s %d" % [c.cadena, c.modo])
 	await vaciar(); await tecla(F); await esperar(1.4); ver(c.cadena.is_empty() and m.bloqueo > -0.5, "si no soltás, pifia"); await tecla(F, false)
-	await vaciar(); await figura(F); await hasta_pulso(); await tecla(F); ver(not c.duda and c.cadena == [F, F], "mantener sólo cuenta en el primero"); await tecla(F, false)
+	await vaciar(); c.elegidas.erase(F); await figura(F); await hasta_pulso(); await tecla(F); ver( c.cadena == [F, F], "mantener sólo cuenta en el primero"); await tecla(F, false)
 	await vaciar(); await figura(V); ver(c.cadena == [V] and c.modo == 0, "los demás, como siempre")
 	for p in [L, PL, N]:
 		await vaciar(); await cadena_sin(p); ver(c.cadena == [p], "figura de %d" % p)

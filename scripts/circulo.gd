@@ -117,7 +117,7 @@ func actualizar(c: Conjuro, donde: Vector3, delta: float) -> void:
 
 	var aros := PackedFloat32Array()
 	var cola := Vector2(-1, -1)
-	if andando and (c.figura != -1 or not c.completo()):
+	if andando and (c.figura != -1 or c.rayo > 0.0 or not c.completo()):
 		var antes := 0.0
 		for n: Array in c.proximas():
 			if n[0] < 1.45 and aros.size() < MAX_AROS:
@@ -131,7 +131,7 @@ func actualizar(c: Conjuro, donde: Vector3, delta: float) -> void:
 	_mat.set_shader_parameter("cola_desde", cola.x)
 	_mat.set_shader_parameter("cola_hasta", cola.y)
 	# Cuanto más la dejás esperar, más se deforma.
-	var espera := c.tiempo / c.periodo() if c.figura == -1 and c.activo() else 0.0
+	var espera := c.tiempo / c.periodo() if c.figura == -1 and c.activo() and c.rayo <= 0.0 else 1.2 + 2.0 * maxf(0.0, c.calor() - 0.5)
 	_mat.set_shader_parameter("temblor", clampf((espera - 1.2) * 0.6, 0.0, 1.5) + _roto * 2.0)
 	_mat.set_shader_parameter("tinte", _tinte.lerp(Color(1, 0.12, 0.08), maxf(_roto, clampf((espera - 1.5) * 0.6, 0.0, 1.0))))
 	_mat.set_shader_parameter("encendido", _encendido)

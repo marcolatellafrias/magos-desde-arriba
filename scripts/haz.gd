@@ -32,6 +32,7 @@ var _late := 0.0
 var _ticks := 0
 var _suena := 0.0
 var _largo := 0.5
+var _alcance := LARGO
 var _radio := 0.3
 var _tubo := MeshInstance3D.new()
 var _mat := ShaderMaterial.new()
@@ -55,7 +56,7 @@ func armar() -> void:
 		_shader.code = CODIGO
 	_mat.shader = _shader
 	_mat.set_shader_parameter("ruido", Texturas.dar("ruido"))
-	var tinte: Color = Poderes.COLORES[Poderes.LUZ]
+	var tinte: Color = Poderes.COLORES[golpe.forma]
 	for p: int in Poderes.ATAQUES:  # los que se suman lo tiñen
 		if golpe.mod(p) > 0:
 			tinte = tinte.lerp(Poderes.COLORES[p], minf(0.6, 0.2 + 0.1 * golpe.mod(p)))
@@ -65,7 +66,7 @@ func armar() -> void:
 	_tubo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_tubo.rotation.x = -PI / 2.0
 	add_child(_tubo)
-	_punta.add_child(Efectos.nucleo(Poderes.LUZ, 0.3 + _radio * 0.5))
+	_punta.add_child(Efectos.nucleo(golpe.forma, 0.3 + _radio * 0.5))
 	_luz.light_color = tinte
 	_luz.light_energy = 3.0
 	_luz.omni_range = 7.0
@@ -89,9 +90,9 @@ func _colocar() -> void:
 ## Hasta dónde llega: pasa a través de cuerpos y cosas, no de paredes.
 func _medir() -> void:
 	var no: Array[RID] = []
-	_largo = LARGO
+	_largo = _alcance
 	for i in 24:
-		var q := PhysicsRayQueryParameters3D.create(global_position, global_position + dir * LARGO, 1, no)
+		var q := PhysicsRayQueryParameters3D.create(global_position, global_position + dir * _alcance, 1, no)
 		var r := get_world_3d().direct_space_state.intersect_ray(q)
 		if r.is_empty():
 			return
@@ -112,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var meta := (m.mira - global_position) * Vector3(1, 0, 1)
 	if meta.length() > 0.8:
-		var giro := (1.5 + 1.2 * golpe.mod(Poderes.TELEQUINESIS) + 0.4 * golpe.mod(Poderes.VIENTO)) * delta
+		var giro := _gira() * delta
 		dir = dir.rotated(Vector3.UP, clampf(dir.signed_angle_to(meta.normalized().rotated(Vector3.UP, abre), Vector3.UP), -giro, giro)).normalized()
 	if desde == null and abre == 0.0:
 		m.alumbrar(dir)
@@ -122,18 +123,34 @@ func _physics_process(delta: float) -> void:
 	_suena -= delta
 	if _suena <= 0.0:
 		_suena = 0.55
-		m.sonar("luz", randf_range(0.95, 1.05), -7.0)
+		m.sonar(_suena_a(), randf_range(0.95, 1.05), -7.0)
 	if _late <= 0.0:
 		_late = LATIDO
 		_ticks += 1
 		m.sacudir(0.06)
-		Juego.actual.efectos.chispas(_punta.global_position, Poderes.COLORES[Poderes.LUZ], 5, 6.0, 0.4, -dir)
+		Juego.actual.efectos.chispas(_punta.global_position, Poderes.COLORES[golpe.forma], 5, 6.0, 0.4, -dir)
 		for c: Cadaver in todos("cadaver"):
 			if _toca(c.donde()):
 				c.golpear(c.donde(), 1.0, golpe.potencia * 0.3, dir)
 		if Red.manda():
 			_quemar()
 	super(delta)
+
+
+func _gira() -> float:
+	return 1.5 + 1.2 * golpe.mod(Poderes.TELEQUINESIS) + 0.4 * golpe.mod(Poderes.VIENTO)
+
+
+func _por_latido() -> float:
+	return golpe.dano() * 1.7 * LATIDO / _dura
+
+
+func _empujon() -> float:
+	return 1.6
+
+
+func _suena_a() -> String:
+	return "luz"
 
 
 func _toca(donde: Vector3) -> bool:
@@ -144,11 +161,11 @@ func _toca(donde: Vector3) -> bool:
 
 func _quemar() -> void:
 	var h := Juego.actual.hechizos
-	var dano := golpe.dano() * 1.7 * LATIDO / _dura
+	var dano := _por_latido()
 	var primero: Node3D = null
 	for n in h.moviles(quien):
 		if _toca(n.global_position):
-			h.tocar(n, golpe, dano, dir * 1.6, quien, dir * 0.2)
+			h.tocar(n, golpe, dano, dir * _empujon(), quien, dir * 0.2)
 			if primero == null and n is Cuerpo:
 				primero = n
 	if primero != null and golpe.mod(Poderes.RAYO) > 0 and _ticks % 5 == 0:

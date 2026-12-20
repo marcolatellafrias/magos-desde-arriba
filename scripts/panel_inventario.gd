@@ -140,11 +140,12 @@ func _dibujar(b: Button, p: int) -> void:
 	var hud := Juego.actual.hud
 	var suma: String = ("+ " if Poderes.es_ayuda(p) or p == Poderes.ESPIRITU else "sumado: ") + Poderes.SUMADO[p]
 	b.draw_string(f, Vector2(10, 104), suma, HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13, Color(1, 1, 1, 0.65))
-	if Poderes.AL_MANTENER.has(p):  # dos hechizos, cada uno con su dibujo
-		for modo: int in [Poderes.TOQUE, Poderes.MANTENIDO]:
-			var y := 46.0 + 22.0 * modo
-			hud.escribir(b, Vector2(15, y), Conjuro.empieza(p, modo), -1, 13.0)
-			b.draw_string(f, Vector2(50, y + 5), Poderes.AL_MANTENER[p] if modo == Poderes.MANTENIDO else Poderes.SOLO[p], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 52, 13)
+	if Poderes.VARIANTES.has(p):  # se elige tocando su recuadro, abajo
+		var modos := Poderes.modos(p)
+		for k in modos.size():
+			var y := 38.0 + (17.0 if modos.size() > 2 else 22.0) * k
+			hud.escribir(b, Vector2(15, y), Conjuro.empieza(p, modos[k]), -1, 13.0)
+			b.draw_string(f, Vector2(50, y + 4), Poderes.dice(p, modos[k]), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 52, 12)
 		return
 	hud.escribir(b, Vector2(15, 42), Conjuro.empieza(p, Poderes.TOQUE))
 	b.draw_string(f, Vector2(10, 82), Poderes.SOLO[p], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13)

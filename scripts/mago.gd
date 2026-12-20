@@ -35,6 +35,8 @@ var junta := 0.0  # vida que le fue juntando la curación alrededor
 var _alumbra := 0.0  # le está saliendo un haz: mira para donde va
 var _rumbo := Vector3.FORWARD
 var _anillo: Anillo
+var _chorro: Chorro
+static var variantes := {}  # elemento -> la variante que elegí tocando su recuadro
 var _aura: Aura
 var portador := 0  # quién lleva lo que quedó de mí al altar
 var prisa := 0.0  # segundos que le quedan de cada poción
@@ -82,8 +84,16 @@ func _ready() -> void:
 	conjuro.cerrada.connect(_al_sumar)
 	conjuro.lanzado.connect(_al_lanzar)
 	conjuro.pifia.connect(_al_pifiar)
+	conjuro.flojo.connect(func() -> void:
+		sonar("puf", 1.2, -5.0)
+		circulo.romper())
+	conjuro.apagado.connect(func() -> void:
+		_vaciar_orbes()
+		sonar("puf", 0.9, -9.0)
+		Red.contar("apaga", [conjuro.foto()]))
 	if bot:
 		return
+	conjuro.elegidas = variantes
 	conjuro.no_va.connect(func(poder: int) -> void:
 		sonar("chof", 0.7, -4.0)
 		decir("%s no se mezcla con %s" % [Poderes.NOMBRES[poder], Poderes.NOMBRES[conjuro.cadena[0]]], Color(0.8, 0.8, 0.85)))
@@ -476,6 +486,8 @@ func suceso(que: String, d: Array) -> void:
 			_al_sumar(d[1], d[2])
 		"pifia":
 			_al_pifiar(Array(d[1]), "")
+		"apaga":
+			_vaciar_orbes()
 		"corta":
 			_al_cortar()
 		"pierde":
@@ -555,7 +567,7 @@ func _process(delta: float) -> void:
 	_sostener(delta)
 	# Los poderes cargados giran alrededor, cada vez más rápido y más inestables.
 	var n := conjuro.cadena.size()
-	var espera := conjuro.tiempo / conjuro.periodo() if conjuro.figura == -1 else 0.0
+	var espera := conjuro.tiempo / conjuro.periodo() if conjuro.figura == -1 and conjuro.rayo <= 0.0 else 0.0
 	if _soy_yo():
 		Juego.actual.sonidos.cargar(n + (0.5 if conjuro.figura != -1 else 0.0), delta)
 	# Lo que se mantiene zumba y junta luz.
@@ -582,6 +594,26 @@ func _process(delta: float) -> void:
 
 ## Lo que se prende manteniendo vive mientras viva la cadena.
 func _sostener(delta: float) -> void:
+	if es_mio and conjuro.rayo > 0.0:
+		conjuro.aumento = (1.5 if furia > 0.0 else 1.0) * (Mochila.potencia(conjuro.cadena[0]) if _soy_yo() else 1.0) * (0.5 if bebe > 0.0 else 1.0)
+		if caido > 0.0 or electrico > 0.0 or congelado > 0.0:
+			conjuro.cortar()
+			conjuro.apagado.emit()
+	if conjuro.rayo > 0.0 and not conjuro.cadena.is_empty() and not muerto:
+		if not is_instance_valid(_chorro) or _chorro.is_queued_for_deletion() or not _chorro.es_de(conjuro.cadena):
+			var antes: Variant = null
+			var f := 1.0
+			if is_instance_valid(_chorro):
+				antes = _chorro.dir
+				f = _chorro.fuerza
+				_chorro.queue_free()
+			_chorro = Chorro.new()
+			Juego.actual.add_child(_chorro)
+			_chorro.fuerza = f
+			_chorro.prender(self, conjuro.cadena, antes)
+	elif is_instance_valid(_chorro):
+		_chorro.queue_free()
+		_chorro = null
 	var cual: int = conjuro.cadena[0] if conjuro.modo == Poderes.MANTENIDO and not conjuro.cadena.is_empty() and not muerto else -1
 	if cual == Poderes.FUEGO:
 		if _anillo == null:

@@ -21,7 +21,6 @@ func tecla(p: int, apretada := true) -> void:
 func figura(p: int) -> void:
 	var c = j.mago.conjuro
 	await tecla(p)
-	if c.duda: await tecla(p, false)
 	while c.figura == p:
 		var n = c.notas()[c.indice]
 		while c.figura == p and c.tiempo < n[0] * c.periodo(): await process_frame
