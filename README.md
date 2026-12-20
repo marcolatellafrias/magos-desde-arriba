@@ -35,6 +35,7 @@ Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
 Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
 H                 esconder la ayuda
+C                 cambia cómo se ve el ritmo en el piso (Shift+C, para atrás)
 T                 con o sin círculo en el piso
 L                 para probar: maná infinito
 ```

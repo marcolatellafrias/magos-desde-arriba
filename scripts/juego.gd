@@ -661,6 +661,12 @@ func _unhandled_input(evento: InputEvent) -> void:
 			Mochila.sin_tope = not Mochila.sin_tope
 			mago.ajustar()
 			hud.decir("Maná infinito, para probar" if Mochila.sin_tope else "Maná según tu equipo: %d" % Mochila.mana(), Color.WHITE)
+		elif evento.physical_keycode == KEY_C:  # cómo se ve el ritmo; con Shift, para atrás
+			Opciones.circulo = posmod(Opciones.circulo + (-1 if evento.shift_pressed else 1), Circulo.ESTILOS.size())
+			Opciones.guardar()
+			mago.circulo.visible = true
+			hud.callar()
+			hud.decir("%d de %d · %s: %s" % [Opciones.circulo + 1, Circulo.ESTILOS.size(), Circulo.ESTILOS[Opciones.circulo][0], Circulo.ESTILOS[Opciones.circulo][1]], Color.WHITE)
 		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
 			mago.circulo.visible = not mago.circulo.visible
 			hud.decir("Círculo en el piso" if mago.circulo.visible else "Sin círculo: de oído", Color.WHITE)

@@ -9,6 +9,7 @@ static var ritmo := 1.0
 static var hechizos := 1.0
 static var temblor := 1.0
 static var completa := false
+static var circulo := 0  # cómo se dibuja el ritmo: cuál de Circulo.ESTILOS
 static var _leidas := false
 
 
@@ -23,6 +24,7 @@ static func leer() -> void:
 	ritmo = clampf(c.get_value("sonido", "ritmo", 1.0), 0.0, 1.0)
 	hechizos = clampf(c.get_value("sonido", "hechizos", 1.0), 0.0, 1.0)
 	temblor = clampf(c.get_value("pantalla", "temblor", 1.0), 0.0, 1.0)
+	circulo = clampi(c.get_value("pantalla", "circulo", 0), 0, Circulo.ESTILOS.size() - 1)
 	completa = c.get_value("pantalla", "completa", false)
 	if completa:
 		poner_pantalla()
@@ -35,6 +37,7 @@ static func guardar() -> void:
 	c.set_value("sonido", "hechizos", hechizos)
 	c.set_value("pantalla", "temblor", temblor)
 	c.set_value("pantalla", "completa", completa)
+	c.set_value("pantalla", "circulo", circulo)
 	c.save(ruta)
 
 

@@ -29,6 +29,11 @@ func _ready() -> void:
 	c.nota.connect(func(p: int, _calidad: int, _i: int) -> void: _golpe_tecla[p] = 1.0)
 
 
+## Saca los carteles que estén, para que no se junten.
+func callar() -> void:
+	_textos.clear()
+
+
 func decir(texto: String, color: Color, fuerza := 1) -> void:
 	_textos.append({"texto": texto, "color": color, "t": 0.0, "tam": 20 + fuerza * 5})
 	if _textos.size() > 4:
@@ -128,7 +133,7 @@ func _draw() -> void:
 			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
 			"Un golpe de 4 desmembra y uno de 7 desintegra: a ése sólo lo revive el altar",
-			"Telequinesis: dejá apretado el clic, revoleá y soltá", "T: con o sin círculo   ·   H: esconder esto"]
+			"Telequinesis: dejá apretado el clic, revoleá y soltá", "C: cambiar cómo se ve el ritmo   ·   T: con o sin círculo   ·   H: esconder esto"]
 		for i in lineas.size():
 			_texto(Vector2(18, 30 + i * 21), lineas[i], 15, Color(1, 1, 1, 0.75))
 
