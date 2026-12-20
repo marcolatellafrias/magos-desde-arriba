@@ -15,6 +15,7 @@ var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
 var panel: PanelRed
 var inventario: PanelInventario
+var pausa: PanelPausa
 var restos := {}  # número -> un muerto que se puede levantar: tipo, nivel, dónde, hasta cuándo
 var _muertes := 0
 var bajas := {}  # jugador -> a cuántos mató
@@ -35,6 +36,9 @@ var _zoom := 1.0
 func _ready() -> void:
 	actual = self
 	Engine.time_scale = 1.0
+	get_tree().paused = false
+	if get_tree().get_script() == null:  # las pruebas no usan lo que eligió el jugador
+		Opciones.leer()
 	_ambiente()
 	_nivel()
 	sonidos = Sonidos.new()
@@ -77,6 +81,8 @@ func _ready() -> void:
 	panel.visible = Red.jugadores.size() < 2
 	inventario = PanelInventario.new()
 	capa.add_child(inventario)
+	pausa = PanelPausa.new()
+	capa.add_child(pausa)
 	# La primera vez que se abre el juego, se elige la gemas.
 	inventario.visible = not _ya_eligio and get_tree().get_script() == null
 	_ya_eligio = true
@@ -438,7 +444,16 @@ func agarre_apretado() -> bool:
 	return cursor_forzado != null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
+## Con el menú abierto no llegan las teclas: al cerrarlo se suelta lo que ya no está apretado.
+func soltar_lo_que_no_aprieta() -> void:
+	for i in Mago.gemas.size():
+		if Mago.gemas[i] != -1 and not Input.is_physical_key_pressed(Poderes.TECLAS[i]):
+			mago.soltar_poder(Mago.gemas[i])
+
+
 func _unhandled_input(evento: InputEvent) -> void:
+	if pausa.visible:
+		return
 	if evento is InputEventKey and not evento.echo:
 		var lugar := Poderes.TECLAS.find(evento.physical_keycode)
 		if lugar != -1:
@@ -472,7 +487,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_marca -= delta
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto and not pausa.visible:
 		mago.destino = cursor()
 		if _marca <= 0.0:
 			_marca = 0.3

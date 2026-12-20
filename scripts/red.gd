@@ -11,7 +11,8 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.6"
+const VERSION := "0.6.1"
+const MENSAJES := "0.6"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -34,6 +35,7 @@ var _ultimo_id := 100
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # en pausa igual llegan las invitaciones
 	multiplayer.peer_disconnected.connect(_al_irse)
 	multiplayer.connected_to_server.connect(_al_conectar)
 	multiplayer.connection_failed.connect(func() -> void: _cortar("No se pudo conectar"))
@@ -263,7 +265,7 @@ func _contar() -> void:
 # --- Entradas y salidas ------------------------------------------------------
 
 func _al_conectar() -> void:
-	_hola.rpc_id(1, VERSION, _mi_nombre(), Mago.gemas, Mago.baston)
+	_hola.rpc_id(1, MENSAJES, _mi_nombre(), Mago.gemas, Mago.baston)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -271,8 +273,8 @@ func _hola(version: String, nombre := "", gemas := [], baston := 2) -> void:
 	if not abierta:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if version != VERSION:
-		_rechazo.rpc_id(id, "Tienen versiones distintas: el que abrió tiene la %s" % VERSION)
+	if version != MENSAJES:
+		_rechazo.rpc_id(id, "Tienen versiones distintas: el que abrió tiene la %s" % MENSAJES)
 		return
 	var usados := jugadores.values().map(func(d: Dictionary) -> int: return d.aspecto)
 	var aspecto := 0

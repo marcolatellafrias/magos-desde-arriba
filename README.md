@@ -31,6 +31,7 @@ Q W E R           las gemas de tu bastón, una por tecla
 Tab               inventario: elegir bastón, poner y sacar gemas
 Clic izquierdo    lanzar hacia el cursor
 F1                esconder el panel de la partida
+Esc               menú: volumen, temblor, pantalla completa, salir
 H                 esconder la ayuda
 T                 con o sin círculo en el piso
 L                 hasta 3 cadenas, o sin límite

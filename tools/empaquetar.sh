@@ -10,4 +10,6 @@ rm -rf "$OUT" "$ZIP"; mkdir -p "$OUT"
 "$GODOT" --path . --export-release "Windows Desktop" "$OUT/MagosDesdeArriba.exe"
 cp steam_appid.txt dist/LEEME.txt "$OUT/"
 powershell -NoProfile -Command "Compress-Archive -Path '$OUT/*' -DestinationPath '$ZIP'"
+# Si en el escritorio está el acceso directo, que abra esta versión.
+powershell -NoProfile -Command "\$l = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Magos desde arriba.lnk'; if (Test-Path \$l) { \$a = (New-Object -ComObject WScript.Shell).CreateShortcut(\$l); \$a.TargetPath = (Resolve-Path '$OUT/MagosDesdeArriba.exe').Path; \$a.WorkingDirectory = (Resolve-Path '$OUT').Path; \$a.Save() }"
 echo "listo: $ZIP"

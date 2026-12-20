@@ -11,16 +11,11 @@ var _fondo := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
-	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	# Todo lo mágico suena en una caverna.
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(1, "Magia")
-	var eco := AudioEffectReverb.new()
-	eco.room_size = 0.75
-	eco.damping = 0.55
-	eco.wet = 0.28
-	eco.hipass = 0.12
-	AudioServer.add_bus_effect(1, eco)
+	process_mode = Node.PROCESS_MODE_ALWAYS  # en pausa se oyen las muestras del menú
+	_fondo.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if AudioServer.bus_count == 1:  # la arena se rearma cuando entra alguien, y esto queda
+		_canales()
+	Opciones.poner_sonido()
 	for i in 24:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
@@ -111,9 +106,22 @@ func _ready() -> void:
 	_fondo.play()
 
 
+func _canales() -> void:
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	# Todo lo mágico suena en una caverna.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(1, "Magia")
+	var eco := AudioEffectReverb.new()
+	eco.room_size = 0.75
+	eco.damping = 0.55
+	eco.wet = 0.28
+	eco.hipass = 0.12
+	AudioServer.add_bus_effect(1, eco)
+
+
 ## Cuánto poder hay cargado (0 = nada): el fondo crece y sube con la cadena.
 func cargar(cuanto: float, delta: float) -> void:
-	var meta := -60.0 if cuanto <= 0.0 else -21.0 + minf(cuanto, 6.0) * 2.2
+	var meta := -60.0 if cuanto <= 0.0 else -21.0 + minf(cuanto, 6.0) * 2.2 + Opciones.volumen("carga")
 	_fondo.volume_db = move_toward(_fondo.volume_db, meta, delta * (160.0 if meta > _fondo.volume_db else 110.0))
 	_fondo.pitch_scale = lerpf(_fondo.pitch_scale, 1.0 + minf(cuanto, 9.0) * 0.11, minf(1.0, delta * 6.0))
 
@@ -129,7 +137,7 @@ func tocar(nombre: String, tono := 1.0, volumen := 0.0) -> AudioStreamPlayer:
 	_turno = (_turno + 1) % _voces.size()
 	v.stream = _sonidos[nombre]
 	v.pitch_scale = maxf(0.1, tono)
-	v.volume_db = volumen
+	v.volume_db = volumen + Opciones.volumen(nombre)
 	v.bus = "Master" if nombre in ["latido", "chof", "golpe"] else "Magia"
 	v.play()
 	return v

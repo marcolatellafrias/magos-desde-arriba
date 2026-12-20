@@ -109,7 +109,7 @@ func _draw() -> void:
 	if ayuda and not o.activa:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E R: las gemas de tu bastón. Tab: inventario. Hay una sola gema de cada elemento",
+			"Q W E R: las gemas de tu bastón. Tab: inventario. Esc: menú. Hay una sola gema de cada elemento",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",

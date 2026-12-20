@@ -731,7 +731,7 @@ func frenar(segundos: float) -> void:
 
 func _process(delta: float) -> void:
 	_trauma = maxf(0.0, _trauma - delta * 1.5)
-	var s := _trauma * _trauma * 0.9
+	var s := _trauma * _trauma * 0.9 * Opciones.temblor
 	var cam := Juego.actual.camara
 	cam.h_offset = randf_range(-s, s)
 	cam.v_offset = randf_range(-s, s)
