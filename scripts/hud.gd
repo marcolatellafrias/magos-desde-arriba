@@ -111,7 +111,7 @@ func _draw() -> void:
 	if ayuda and not o.activa and not j.mochila.visible and not j.taller.visible:
 		var lineas := ["Enter: que vengan los bichos (otra vez para cortar)",
 			"Clic derecho: caminar   ·   Clic izquierdo: lanzar al cursor (a ritmo pega más)",
-			"Q W E R: las gemas de tu bastón. Tab: cambiar gemas. Esc: menú",
+			"Q W E R: las gemas de tu bastón. Tab: cambiar gemas. Esc: menú y jugar con amigos",
 			"I: inventario   ·   1 a 6: pociones   ·   Clic en un cofre, en algo del piso, en el caldero o en el yunque",
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",

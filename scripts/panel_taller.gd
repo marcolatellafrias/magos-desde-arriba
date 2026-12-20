@@ -163,8 +163,8 @@ func _process(delta: float) -> void:
 		cerrar()
 		return
 	var pantalla := get_viewport_rect().size
-	var desde := PanelMochila.ANCHO + 22.0 if Juego.actual.mochila.visible else 0.0
-	position = Vector2(clampf((pantalla.x - ANCHO) / 2.0, desde, pantalla.x - ANCHO - 8.0), (pantalla.y - ALTO) / 2.0 - 46.0)
+	var hasta := pantalla.x - (PanelMochila.ANCHO + 8.0 if Juego.actual.mochila.visible else 8.0)
+	position = Vector2(minf((pantalla.x - ANCHO) / 2.0, hasta - ANCHO), (pantalla.y - ALTO) / 2.0 - 46.0)
 	_golpe = maxf(0.0, _golpe - delta * 4.0)
 	if faena != null:
 		faena.avanzar(delta)
@@ -177,7 +177,6 @@ func _draw() -> void:
 	if estacion == null:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.07, 0.12, 0.95))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.6, 0.3, 0.8), false, 2.0)
 	_texto(Vector2(18, 34), "Caldero" if estacion.cual == "caldero" else "Herrería", 22, DORADO)
 	_texto(Vector2(ANCHO - 92, 26), "Esc: cerrar", 12, Color(1, 1, 1, 0.55))
 	if faena != null:
@@ -192,8 +191,7 @@ func _una(i: int) -> void:
 	var r := _fila(i)
 	var receta: Dictionary = _recetas()[i]
 	var puedo := _se_puede(receta)
-	draw_rect(r, Color(0.2, 0.16, 0.1) if i == _elegida else Color(0.1, 0.1, 0.14))
-	draw_rect(r, DORADO if i == _elegida else Color(0.3, 0.28, 0.3), false, 2.0)
+	draw_rect(r, Color(0.23, 0.23, 0.34) if i == _elegida else Color(0.12, 0.12, 0.18))
 	var tipo: String = Mochila.puesto.baston.t if receta.sale == "mejora" else receta.sale
 	_foto(tipo, Rect2(r.position + Vector2(5, 4), Vector2(48, 48)), 1.0 if puedo else 0.35)
 	_texto(r.position + Vector2(60, 25), _nombre(receta), 16, Color.WHITE if puedo else Color(1, 1, 1, 0.45))
@@ -221,8 +219,7 @@ func _detalle() -> void:
 		y += 50.0
 	var b := _boton()
 	var puedo := _se_puede(receta)
-	draw_rect(b, Color(0.25, 0.2, 0.1) if puedo else Color(0.1, 0.1, 0.13))
-	draw_rect(b, DORADO if puedo else Color(0.3, 0.3, 0.33), false, 2.0)
+	draw_rect(b, Color(0.23, 0.23, 0.34) if puedo else Color(0.12, 0.12, 0.18))
 	_medio(b.get_center() + Vector2(0, 6), "Empezar (espacio)" if puedo else "No se puede", 17, Color.WHITE if puedo else Color(1, 1, 1, 0.4))
 	_medio(Vector2(b.get_center().x, ALTO - 14), "Se toca con espacio o clic", 12, Color(1, 1, 1, 0.55))
 
@@ -292,9 +289,8 @@ func _partitura() -> void:
 
 
 func _foto(tipo: String, r: Rect2, alfa: float) -> void:
-	var tam := Vector2(Items.tamano(tipo))
-	var k := minf(r.size.x / tam.x, r.size.y / tam.y)
-	draw_texture_rect(Juego.actual.mochila.iconos.foto(tipo), Rect2(r.get_center() - tam * k / 2.0, tam * k), false, Color(1, 1, 1, alfa))
+	var gira := faena == null and r.has_point(get_local_mouse_position()) and not Juego.actual.mochila.visible
+	Juego.actual.mochila.iconos.dibujar(self, tipo, r, gira, alfa)
 
 
 func _texto(donde: Vector2, texto: String, tam: int, color: Color) -> void:

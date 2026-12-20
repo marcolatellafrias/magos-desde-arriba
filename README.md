@@ -14,10 +14,10 @@ Prototipo de magia con ritmo, visto desde arriba, para jugar solo o con amigos (
 
 ## Para jugar juntos
 
-- Uno toca «Abrir partida», arriba a la derecha, y le pasa el código de cinco letras al otro.
+- Uno toca Escape y «Abrir partida», y le pasa el código de cinco letras al otro.
 - El otro escribe el código y toca «Unirse».
 - También se puede desde la lista de amigos de Steam: «Unirse a la partida».
-- Hay fuego amigo: los hechizos lastiman al otro mago, y con telequinesis lo podés agarrar y revolear. Arriba se cuenta cuántas veces mató cada uno. El que abre lo puede apagar en el panel (F1).
+- Hay fuego amigo: los hechizos lastiman al otro mago, y con telequinesis lo podés agarrar y revolear. Arriba se cuenta cuántas veces mató cada uno. El que abre lo puede apagar en el menú de Escape.
 - Todos tienen que tener la misma versión del juego.
 - Cuando alguien entra, la arena arranca de nuevo.
 - Steam los va a mostrar jugando «Spacewar»: es su app de prueba.
@@ -33,8 +33,7 @@ I                 inventario: lo puesto y la mochila
 1 a 6             tomar o tirar una poción
 Clic en un cofre, en algo del piso, en el caldero o en el yunque: ir y usarlo
 Clic izquierdo    lanzar hacia el cursor
-F1                esconder el panel de la partida
-Esc               menú: volumen, temblor, pantalla completa, salir
+Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, salir
 H                 esconder la ayuda
 T                 con o sin círculo en el piso
 L                 hasta 3 cadenas, o sin límite

@@ -1,33 +1,54 @@
 class_name Iconos
 extends Node
-## Le saca una foto a cada ítem para la cuadrícula, y tiene un pedestal donde gira el que estás mirando.
+## Le saca una foto a cada ítem para la cuadrícula, y hace girar en su lugar al que tenés bajo el mouse.
 
 const PUNTO := 96  # píxeles por casillero
+const AIRE := 1.5  # cuánto más grande es la imagen del que gira, para que no se corte al ponerse de costado
 
 var _fotos := {}
 var _vitrina: SubViewport
 var _en_vitrina := ""
 var _gira: Node3D
+var _quien := Vector2.INF
 
 
 func foto(tipo: String) -> Texture2D:
 	if not _fotos.has(tipo):
-		var sv := _cuarto(Items.tamano(tipo) * PUNTO, tipo)
+		var sv := _cuarto(tipo, 1.0)
 		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_fotos[tipo] = sv.get_texture()
 	return _fotos[tipo]
 
 
-## El mismo modelo, girando.
-func girando(tipo: String) -> Texture2D:
+## Lo dibuja centrado en `r`, sin deformar. El que gira sale del mismo tamaño que la foto y arranca
+## en la misma pose, así no salta. Gira uno solo a la vez.
+func dibujar(lienzo: CanvasItem, tipo: String, r: Rect2, gira := false, alfa := 1.0) -> void:
+	var tam := Vector2(Items.tamano(tipo))
+	tam *= minf(r.size.x / tam.x, r.size.y / tam.y)
+	var cual := foto(tipo)
+	if gira:
+		cual = _girando(tipo, r.position)
+		tam *= AIRE
+	lienzo.draw_texture_rect(cual, Rect2(r.get_center() - tam / 2.0, tam), false, Color(1, 1, 1, alfa))
+
+
+func _girando(tipo: String, quien: Vector2) -> Texture2D:
 	if tipo != _en_vitrina:
 		if _vitrina != null:
 			_vitrina.queue_free()
 		_en_vitrina = tipo
-		_vitrina = _cuarto(Vector2i(300, 300), tipo)
-		_vitrina.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		_vitrina = _cuarto(tipo, AIRE)
+		_vitrina.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_gira = _vitrina.get_meta("cosa")
+	if quien != _quien:
+		_quien = quien
+		_gira.rotation.y = 0.0
 	return _vitrina.get_texture()
+
+
+## Nadie bajo el mouse: la próxima vez arranca de nuevo.
+func quieto() -> void:
+	_quien = Vector2.INF
 
 
 func _process(delta: float) -> void:
@@ -35,8 +56,9 @@ func _process(delta: float) -> void:
 		_gira.rotation.y += delta * 1.6
 
 
-func _cuarto(tam: Vector2i, tipo: String) -> SubViewport:
+func _cuarto(tipo: String, aire: float) -> SubViewport:
 	var sv := SubViewport.new()
+	var tam := Vector2i(Vector2(Items.tamano(tipo) * PUNTO) * aire)
 	sv.size = tam
 	sv.own_world_3d = true
 	sv.transparent_bg = true
@@ -63,8 +85,7 @@ func _cuarto(tam: Vector2i, tipo: String) -> SubViewport:
 	sv.add_child(sol)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var ancho := Vector2(caja.size.x, caja.size.z).length() if tam.x == tam.y and tam.x == 300 else caja.size.x
-	cam.size = maxf(caja.size.y + caja.size.z * 0.35, ancho * tam.y / tam.x) * 1.18
+	cam.size = maxf(caja.size.y + caja.size.z * 0.35, caja.size.x * tam.y / tam.x) * 1.18 * aire
 	sv.add_child(cam)
 	cam.look_at_from_position(Vector3(0, 1.2, 4.0), Vector3.ZERO)
 	sv.set_meta("cosa", cosa)

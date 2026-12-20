@@ -59,7 +59,7 @@ func correr() -> void:
 	var tecla_i := InputEventKey.new(); tecla_i.physical_keycode = KEY_I; tecla_i.pressed = true; root.push_input(tecla_i); await esperar(0.1)
 	ver(j.mochila.visible, "la I lo abre")
 	for x in [I.nuevo("menta", 3), I.nuevo("hongo", 2), I.nuevo("ojo"), I.nuevo("baston3"), I.nuevo("lana"), I.nuevo("liebre"), I.nuevo("brasa"), I.nuevo("perdon"), I.nuevo("curar", 2, 2), I.nuevo("bomba", 1, 3), I.nuevo("ambar", 4), I.nuevo("mandragora"), I.nuevo("ala")]: M.agregar(x)
-	for q in [[celda(2, 0), "c_inventario"], [celda(3, 1), "c_tarjeta_baston"], [celda(2, 1), "c_tarjeta_pocion"]]: j.mochila.raton_forzado = q[0] - j.mochila.position; await esperar(0.4); await foto(q[1])
+	for q in [[celda(2, 0), "c_inventario"], [celda(3, 1), "c_tarjeta_baston"], [celda(2, 1), "c_tarjeta_pocion"], [celda(4, 0), "c_tarjeta_tunica"], [lugar("baston"), "c_tarjeta_puesto"]]: j.mochila.raton_forzado = q[0] - j.mochila.position; await esperar(0.4); await foto(q[1])
 	j.mochila.raton_forzado = null
 	var antes: int = M.guardado.size(); M.agregar(I.nuevo("menta")); ver(M.guardado.size() == antes and M.cuantos("menta") == 4, "los iguales se juntan")
 	await arrastrar(celda(0, 0), celda(7, 4)); ver(M.en(7, 4).get("item", {}).get("t") == "menta" and M.en(0, 0).is_empty(), "se arrastra a otro lugar")
@@ -70,10 +70,10 @@ func correr() -> void:
 	for t in ["brasa", "liebre", "perdon", "baston3"]:
 		g = M.guardado.filter(func(x): return x.item.t == t)[0]; await raton(celda(g.x, g.y), 2, true); await raton(celda(g.x, g.y), 2, false)
 	ver(M.puesto.anillo.t == "brasa" and M.puesto.botas.t == "liebre" and M.puesto.baston.t == "baston3" and m.gemas.size() == 4, "con clic derecho también: %s" % [m.gemas])
-	await arrastrar(lugar("baston"), Vector2(900, 300)); ver(M.puesto.baston.t == "baston3" and j.tirados.is_empty(), "el bastón no se tira")
+	await arrastrar(lugar("baston"), Vector2(500, 300)); ver(M.puesto.baston.t == "baston3" and j.tirados.is_empty(), "el bastón no se tira")
 	await raton(lugar("baston")); await esperar(0.2); await foto("c_puesto")
 	# tirar y juntar
-	g = M.en(7, 4); j.cursor_forzado = m.global_position + Vector3(2, 0, -2); await arrastrar(celda(7, 4), Vector2(800, 300)); await esperar(0.8)
+	g = M.en(7, 4); j.cursor_forzado = m.global_position + Vector3(2, 0, -2); await arrastrar(celda(7, 4), Vector2(500, 300)); await esperar(0.8)
 	ver(j.tirados.size() == 1 and M.cuantos("menta") == 0, "lo suelto en el mundo y queda ahí"); await foto("c_tirado")
 	await ir_a(j.tirados.values()[0]); ver(j.tirados.is_empty() and M.cuantos("menta") == 4, "y lo vuelvo a juntar")
 	j.mochila.hide(); await cerca("c_ropa"); m.global_position = Vector3.ZERO; m.destino = Vector3.ZERO; await esperar(0.5); await cerca("c_ropa")
@@ -94,7 +94,7 @@ func correr() -> void:
 	# el caldero
 	M.guardado.clear(); m.global_position = Vector3(-9, 0, 3); m.destino = m.global_position; await esperar(0.6)
 	var est = get_nodes_in_group("usable").filter(func(x): return x.get("cual") != null); await foto("c_caldero_lejos")
-	await ir_a(est[0]); ver(j.taller.visible, "el caldero abre"); await esperar(0.2); await foto("c_recetas")
+	await ir_a(est[0]); ver(j.taller.visible, "el caldero abre"); await esperar(0.2); await foto("c_recetas"); j.mochila.show(); await esperar(0.3); await foto("c_recetas_y_mochila"); ver(not Rect2(j.taller.position, j.taller.size).intersects(Rect2(j.mochila.position, j.mochila.size)), "el taller y el inventario no se tapan"); j.mochila.hide()
 	var sacame := func(): await esperar(3.2); await foto("c_faena")
 	sacame.call(); await hacer("revivir"); ver(M.pocion("revivir").get("item", {}).get("q") == 3, "perfecta: %s" % [M.guardado.map(func(x): return x.item)]); await esperar(0.1); await foto("c_salio")
 	await hacer("curar", 0.17); ver(M.pocion("curar").get("item", {}).get("q") == 2, "buena: %s" % [M.guardado.map(func(x): return x.item)])

@@ -1,17 +1,17 @@
 class_name PanelMochila
 extends Control
 ## El inventario (I): arriba lo puesto, abajo la cuadrícula. Las cosas se arrastran; si las soltás
-## afuera, caen al piso. Al pasar por arriba sale su tarjeta, con la cosa girando.
+## afuera, caen al piso. La que tenés bajo el mouse gira en su lugar, con los datos pegados.
 
-const CELDA := 44.0
+const CELDA := 48.0
 const MARGEN := 18.0
 const ANCHO := CELDA * Mochila.COLUMNAS + MARGEN * 2.0
-const Y_PUESTO := 46.0
-const Y_GRILLA := Y_PUESTO + 202.0
+const Y_PUESTO := 44.0
+const Y_GRILLA := Y_PUESTO + 220.0
 const ALTO := Y_GRILLA + CELDA * Mochila.FILAS + 46.0
 const LUGARES := {
-	"baston": Rect2(18, 0, 62, 188), "tunica": Rect2(124, 0, 104, 106), "botas": Rect2(130, 114, 92, 74),
-	"collar": Rect2(272, 8, 62, 62), "anillo": Rect2(272, 88, 62, 62)}
+	"baston": Rect2(0, 0, 84, 208), "tunica": Rect2(92, 0, 192, 122), "botas": Rect2(92, 130, 192, 78),
+	"collar": Rect2(292, 0, 92, 100), "anillo": Rect2(292, 108, 92, 100)}
 const VACIOS := {"baston": "bastón", "tunica": "túnica", "botas": "botas", "collar": "collar", "anillo": "anillo"}
 const AVISO := Color(1, 0.7, 0.4)
 
@@ -34,7 +34,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
-		position = Vector2(14, (get_viewport_rect().size.y - ALTO) / 2.0)
+		position = Vector2(get_viewport_rect().size.x - ANCHO, 0)
 		queue_redraw()
 
 
@@ -193,23 +193,24 @@ func _usar(p: Vector2) -> void:
 func _draw() -> void:
 	var raton: Vector2 = raton_forzado if raton_forzado != null else get_local_mouse_position()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.07, 0.12, 0.95))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.75, 0.6, 0.3, 0.8), false, 2.0)
 	_texto(Vector2(MARGEN, 30), "Inventario", 20, Color(1, 0.85, 0.5))
-	_texto(Vector2(ANCHO - 128, 28), "Tab: cambiar gemas", 12, Color(1, 1, 1, 0.55))
+	_texto(Vector2(ANCHO - MARGEN - 112, 28), "Tab: cambiar gemas", 12, Color(1, 1, 1, 0.55))
 	var mira := {}
+	var donde := Rect2()
 	for l: String in LUGARES:
 		var r := _caja(l)
 		var item: Dictionary = Mochila.puesto[l]
 		var lo_llevo: bool = not _llevo.is_empty() and _de_donde.get("lugar", "") == l
 		var va: bool = not _llevo.is_empty() and Items.LUGARES.get(Items.de(_llevo).clase, "") == l
-		draw_rect(r, Color(0.15, 0.25, 0.14) if va else Color(0.12, 0.1, 0.1))
-		draw_rect(r, Color(0.5, 0.9, 0.4) if va else Color(0.5, 0.42, 0.28), false, 2.0)
+		var encima := r.has_point(raton) and _llevo.is_empty() and not item.is_empty()
+		draw_rect(r, Color(0.2, 0.4, 0.2) if va else Color(0.12, 0.12, 0.18).lightened(0.08 if encima else 0.0))
 		if item.is_empty() or lo_llevo:
 			_medio(r.get_center() + Vector2(0, 5), VACIOS[l], 13, Color(1, 1, 1, 0.3))
+		elif encima:
+			mira = item
+			donde = r.grow(-5)
 		else:
 			_icono(item, r.grow(-5))
-			if r.has_point(raton):
-				mira = item
 	var grilla := Rect2(MARGEN, Y_GRILLA, CELDA * Mochila.COLUMNAS, CELDA * Mochila.FILAS)
 	draw_rect(grilla, Color(0.04, 0.04, 0.07))
 	for x in Mochila.COLUMNAS + 1:
@@ -220,10 +221,11 @@ func _draw() -> void:
 		var r := _en_grilla(g.x, g.y, g.item.t)
 		var encima := r.has_point(raton) and _llevo.is_empty()
 		draw_rect(r, _fondo(g.item).lightened(0.12 if encima else 0.0))
-		_icono(g.item, r.grow(-1))
 		if encima:
 			mira = g.item
-	draw_rect(grilla, Color(0.5, 0.42, 0.28), false, 2.0)
+			donde = r.grow(-1)
+		else:
+			_icono(g.item, r.grow(-1))
 	_texto(Vector2(MARGEN, ALTO - 26), "Arrastrá para mover; soltá afuera para tirar.", 12, Color(1, 1, 1, 0.6))
 	_texto(Vector2(MARGEN, ALTO - 10), "Clic derecho: ponerse o tomar.", 12, Color(1, 1, 1, 0.6))
 	if not _llevo.is_empty():
@@ -235,7 +237,10 @@ func _draw() -> void:
 			draw_rect(Rect2(grilla.position + Vector2(c) * CELDA, tam).intersection(grilla), Color(0.3, 0.9, 0.3, 0.3) if va else Color(0.9, 0.2, 0.2, 0.3))
 		_icono(_llevo, Rect2(raton - _toma, tam))
 	elif not mira.is_empty():
-		_tarjeta(mira, Vector2(ANCHO + 10, clampf(raton.y - 150, 0, ALTO - 320)))
+		_icono(mira, donde, true)  # al final, porque de costado se asoma del casillero
+		_tarjeta(mira, donde)
+	if mira.is_empty() or not _llevo.is_empty():
+		iconos.quieto()
 
 
 func _en_grilla(x: int, y: int, tipo: String) -> Rect2:
@@ -249,11 +254,9 @@ func _fondo(item: Dictionary) -> Color:
 	return Color(0.2, 0.15, 0.08)
 
 
-## El dibujo de un ítem, centrado y sin deformar.
-func _icono(item: Dictionary, r: Rect2) -> void:
-	var tam := Vector2(Items.tamano(item.t))
-	var k := minf(r.size.x / tam.x, r.size.y / tam.y)
-	draw_texture_rect(iconos.foto(item.t), Rect2(r.get_center() - tam * k / 2.0, tam * k), false)
+## El dibujo de un ítem, con su cantidad, su calidad y sus mejoras.
+func _icono(item: Dictionary, r: Rect2, gira := false) -> void:
+	iconos.dibujar(self, item.t, r, gira)
 	if item.n > 1:
 		_texto(r.end - Vector2(8.0 * str(item.n).length() + 4, 3), str(item.n), 14, Color.WHITE)
 	for i in item.get("q", 0):  # una marca por cada punto de calidad
@@ -263,18 +266,27 @@ func _icono(item: Dictionary, r: Rect2) -> void:
 		_texto(r.position + Vector2(2, 14), "+%d" % item.m, 13, Color(1, 0.85, 0.35))
 
 
-func _tarjeta(item: Dictionary, donde: Vector2) -> void:
+## Los datos, del tamaño del texto y pegados al ítem: arriba de él o, si no entra, abajo.
+func _tarjeta(item: Dictionary, de: Rect2) -> void:
 	var d := Items.de(item)
-	var r := Rect2(donde, Vector2(250, 320))
-	draw_rect(r, Color(0.05, 0.05, 0.09, 0.96))
-	draw_rect(r, Color(0.75, 0.6, 0.3, 0.8), false, 2.0)
-	_medio(Vector2(r.get_center().x, donde.y + 28), Items.nombre(item), 17, Color(1, 0.85, 0.5))
-	_medio(Vector2(r.get_center().x, donde.y + 46), Items.CLASES[d.clase], 12, Color(1, 1, 1, 0.55))
-	draw_texture_rect(iconos.girando(item.t), Rect2(donde + Vector2(45, 54), Vector2(160, 160)), false)
-	draw_multiline_string(_fuente, donde + Vector2(14, 236), Items.que_hace(item), HORIZONTAL_ALIGNMENT_CENTER, 222, 14, 3, Color.WHITE)
+	var nombre := Items.nombre(item)
+	var dice := Items.que_hace(item)
+	var ancho := clampf(_fuente.get_string_size(dice, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 90.0, 190.0)
+	ancho = ceilf(maxf(ancho, _fuente.get_string_size(nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)) + 2.0
+	var texto := _fuente.get_multiline_string_size(dice, HORIZONTAL_ALIGNMENT_CENTER, ancho, 13).y
+	var tam := Vector2(ancho + 20.0, 48.0 + texto + (24.0 if d.has("ritmo") else 0.0))
+	var y := de.position.y - tam.y - 2.0
+	if y + position.y < 0.0:
+		y = de.end.y + 2.0
+	var r := Rect2(Vector2(minf(de.get_center().x - tam.x / 2.0, ANCHO - tam.x - 4.0), y), tam)
+	var medio := r.get_center().x
+	draw_rect(r, Color(0, 0, 0, 0.93))
+	_medio(Vector2(medio, y + 20), nombre, 15, Color(1, 0.85, 0.5))
+	_medio(Vector2(medio, y + 35), Items.CLASES[d.clase], 11, Color(1, 1, 1, 0.55))
+	draw_multiline_string(_fuente, Vector2(r.position.x + 10, y + 53), dice, HORIZONTAL_ALIGNMENT_CENTER, ancho, 13, -1, Color.WHITE)
 	if d.has("ritmo"):
-		_medio(Vector2(donde.x + 70, donde.y + 304), "su ritmo", 12, Color(1, 1, 1, 0.55))
-		PanelMochila.figura(self, Vector2(donde.x + 130, donde.y + 300), d.ritmo)
+		var largo: float = 0.0 if d.ritmo.is_empty() else d.ritmo[-1][0] * 28.0
+		PanelMochila.figura(self, Vector2(medio - largo / 2.0, r.end.y - 13), d.ritmo)
 
 
 ## Punto es tocar, barra es mantener.

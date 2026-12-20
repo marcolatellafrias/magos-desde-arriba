@@ -1,6 +1,6 @@
 class_name PanelRed
-extends PanelContainer
-## Arriba a la derecha: abrir una partida, o entrar a la de un amigo con su código. F1 lo esconde.
+extends VBoxContainer
+## En el menú de Escape: abrir una partida, o entrar a la de un amigo con su código.
 
 var _estado := Label.new()
 var _codigo := Label.new()
@@ -15,21 +15,7 @@ var _nota := Label.new()
 
 
 func _ready() -> void:
-	var f := StyleBoxFlat.new()
-	f.bg_color = Color(0.07, 0.07, 0.12, 0.9)
-	f.border_color = Color(0.75, 0.6, 0.3, 0.8)
-	f.set_border_width_all(2)
-	f.set_content_margin_all(14)
-	add_theme_stylebox_override("panel", f)
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	offset_left = -16
-	offset_right = -16
-	offset_top = 16
-	custom_minimum_size.x = 270
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	add_child(v)
+	add_theme_constant_override("separation", 12)
 	_codigo.add_theme_font_size_override("font_size", 40)
 	_codigo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_codigo.modulate = Color(1, 0.85, 0.35)
@@ -54,7 +40,7 @@ func _ready() -> void:
 		_mostrar())
 	_salir.pressed.connect(func() -> void: Red.salir())
 	for n: Control in [_estado, _codigo, _copiar, _abrir, _fila, _fuego, _salir, _nota]:
-		v.add_child(n)
+		add_child(n)
 	Red.cambio.connect(_mostrar)
 	_mostrar()
 
@@ -76,8 +62,5 @@ func _mostrar() -> void:
 	_salir.visible = Red.activa
 	_fuego.visible = Red.activa and Red.abierta
 	_fuego.text = "Fuego amigo: " + ("sí" if Red.fuego_amigo else "no")
-	_nota.text = Red.nota_steam + ("\n" if Red.nota_steam != "" else "") + "F1: esconder esto"
-	# Se achica a lo que tiene adentro, pegado a la derecha.
-	offset_left = -16
-	offset_right = -16
-	offset_bottom = offset_top
+	_nota.text = Red.nota_steam
+	_nota.visible = Red.nota_steam != ""

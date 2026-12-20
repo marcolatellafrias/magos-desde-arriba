@@ -12,7 +12,7 @@ var _nota: Label
 
 
 func _ready() -> void:
-	add_theme_stylebox_override("panel", _caja(Color(0.07, 0.07, 0.12, 0.95), Color(0.75, 0.6, 0.3, 0.8), 18))
+	add_theme_stylebox_override("panel", _caja(Color(0.07, 0.07, 0.12, 0.95), Color.TRANSPARENT, 18))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)

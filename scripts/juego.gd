@@ -13,7 +13,6 @@ var mago: Mago  # el mío
 var magos := {}  # jugador -> Mago, el mío incluido
 var dummies: Array[Dummy] = []
 var cosas := {}  # id -> Objeto: lo suelto que comparten todos
-var panel: PanelRed
 var inventario: PanelInventario
 var pausa: PanelPausa
 var mochila: PanelMochila
@@ -84,9 +83,8 @@ func _ready() -> void:
 	add_child(capa)
 	hud = Hud.new()
 	capa.add_child(hud)
-	panel = PanelRed.new()
-	capa.add_child(panel)
-	panel.visible = Red.jugadores.size() < 2
+	if Red.activa or Red.estado != "Jugando solo":  # entró o se fue alguien, o se cortó
+		hud.decir(Red.estado, Color.WHITE)
 	inventario = PanelInventario.new()
 	capa.add_child(inventario)
 	mochila = PanelMochila.new()
@@ -598,12 +596,12 @@ func _unhandled_input(evento: InputEvent) -> void:
 			oleadas.alternar()
 		elif evento.physical_keycode == KEY_I:
 			mochila.visible = not mochila.visible
+			inventario.hide()
 		elif evento.physical_keycode >= KEY_1 and evento.physical_keycode < KEY_1 + Items.POCIONES.size():
 			mago.tomar(Mochila.pocion(Items.POCIONES[evento.physical_keycode - KEY_1]))
 		elif evento.physical_keycode == KEY_TAB:
 			inventario.visible = not inventario.visible
-		elif evento.physical_keycode == KEY_F1:
-			panel.visible = not panel.visible
+			mochila.hide()
 		elif evento.physical_keycode == KEY_H:
 			hud.ayuda = not hud.ayuda
 		elif evento.physical_keycode == KEY_L:

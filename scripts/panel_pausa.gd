@@ -1,6 +1,6 @@
 class_name PanelPausa
 extends ColorRect
-## El menú de Escape. Jugando solo frena el juego; con amigos el juego sigue.
+## El menú de Escape: la partida con amigos y las opciones. Jugando solo frena el juego; con amigos el juego sigue.
 
 var _nota := Label.new()
 var _completa := CheckButton.new()
@@ -16,22 +16,26 @@ func _ready() -> void:
 	var caja := PanelContainer.new()
 	var f := StyleBoxFlat.new()
 	f.bg_color = Color(0.07, 0.07, 0.12, 0.97)
-	f.border_color = Color(0.75, 0.6, 0.3, 0.8)
-	f.set_border_width_all(2)
 	f.set_content_margin_all(26)
 	caja.add_theme_stylebox_override("panel", f)
 	centro.add_child(caja)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = 480
 	v.add_theme_constant_override("separation", 12)
 	caja.add_child(v)
 	_boton(v, "Seguir (Esc)", cerrar)
-	_titulo(v, "Sonido")
-	_barra(v, "General", "general", "nota")
-	_barra(v, "Ritmo", "ritmo", "nota")
-	_barra(v, "Hechizos y golpes", "hechizos", "explosion")
-	_titulo(v, "Pantalla")
-	_barra(v, "Temblor de la cámara", "temblor", "")
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override("separation", 44)
+	v.add_child(fila)
+	var amigos := _columna(fila, 290)
+	_titulo(amigos, "Jugar con amigos")
+	amigos.add_child(PanelRed.new())
+	var opciones := _columna(fila, 440)
+	_titulo(opciones, "Sonido")
+	_barra(opciones, "General", "general", "nota")
+	_barra(opciones, "Ritmo", "ritmo", "nota")
+	_barra(opciones, "Hechizos y golpes", "hechizos", "explosion")
+	_titulo(opciones, "Pantalla")
+	_barra(opciones, "Temblor de la cámara", "temblor", "")
 	_completa.text = "Pantalla completa"
 	_completa.focus_mode = Control.FOCUS_NONE
 	_completa.button_pressed = Opciones.completa
@@ -39,7 +43,7 @@ func _ready() -> void:
 		Opciones.completa = si
 		Opciones.poner_pantalla()
 		Opciones.guardar())
-	v.add_child(_completa)
+	opciones.add_child(_completa)
 	_boton(v, "Salir del juego", func() -> void:
 		Red.salir()
 		get_tree().quit())
@@ -49,6 +53,7 @@ func _ready() -> void:
 	v.add_child(_nota)
 	Red.cambio.connect(_frenar)
 	hide()
+	get_tree().paused = false  # la arena se rearma al salir de una partida desde acá
 
 
 func abrir() -> void:
@@ -81,6 +86,14 @@ func _unhandled_input(evento: InputEvent) -> void:
 		Juego.actual.inventario.hide()
 	else:
 		abrir()
+
+
+func _columna(donde: Control, ancho: float) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.custom_minimum_size.x = ancho
+	c.add_theme_constant_override("separation", 12)
+	donde.add_child(c)
+	return c
 
 
 func _titulo(donde: Control, texto: String) -> void:
