@@ -27,6 +27,7 @@ func _ready() -> void:
 
 func _armar_dummy(piel: Color, ropa: Color, pantalon: Color) -> void:
 	vida = vida_max
+	platform_floor_layers = 0  # si no, uno que aparece encima de otro sale despedido con él
 	armar(piel, ropa, pantalon)
 	_arena = Efectos.estela(Poderes.TIEMPO, 0.6 * talla, 14)
 	_arena.position.y = talla
@@ -256,7 +257,7 @@ func _estrellarse(rapidez: float, perdida: float) -> void:
 		if blanco != null and tirador != 0 and blanco.quien != tirador:
 			Juego.actual.hechizos.pegar(blanco, rapidez * 1.6, -golpe.get_normal() * rapidez * 0.6, tirador)
 		var otro := golpe.get_collider() as Dummy
-		if otro != null and otro != self:
+		if otro != null and otro != self and not (otro.bando != 0 and otro.bando == tirador):  # lo que tira un mago no voltea a los suyos
 			otro.recibir(rapidez * 1.6, -golpe.get_normal() * rapidez * 0.6, Poderes.PIEDRA, rapidez / 12.0)
 	Juego.actual.sonidos.tocar("golpe", 0.8, -6.0)
 	if not carga.is_empty():

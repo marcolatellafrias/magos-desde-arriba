@@ -14,7 +14,7 @@ const MIEMBROS := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"]
 const ELEMENTOS := 4  # cuántos puede llevar, uno por tecla
 const ZAMARREO := 13.0  # un empujón así de fuerte te saca el bastón
 
-static var gemas: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO, -1]  # mis elementos, en el orden de las teclas; -1, lugar vacío
+static var gemas: Array[int] = [Poderes.FUEGO, Poderes.HIELO, Poderes.TIEMPO, Poderes.ESPIRITU]  # mis elementos, en el orden de las teclas; -1, lugar vacío
 static var baston := 1  # cuál llevo (ver Baston.LISTA); -1, ninguno
 
 var es_mio := true  # lo maneja esta máquina
@@ -687,7 +687,7 @@ func _al_tocar(poder: int, calidad: int, indice: int) -> void:
 	# Sube con cada eslabón por una escala menor, y adentro de una figura, de a pasitos.
 	var tono: float = [1.0, 1.2, 1.335, 1.5, 1.8, 2.0, 2.4, 2.67, 3.0][n] * [1.0, 1.122, 1.2, 1.335][indice]
 	sonar("nota", tono, -5.0 + n * 0.5)
-	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo", "tiempo", "vida", "luz", "planta", "necro"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
+	sonar(["fuego", "viento", "tele", "rayo", "golpe", "eco", "portal", "hielo", "tiempo", "vida", "luz", "planta", "necro", "espiritu"][poder], 0.9 + n * 0.06 + indice * 0.1, -8.0 + n * 0.6)
 	if perfecto:
 		sonar("perfecto", tono, -7.0)
 	circulo.golpear(color, perfecto)

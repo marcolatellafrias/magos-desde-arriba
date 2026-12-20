@@ -7,21 +7,24 @@ extends RefCounted
 ## FV FV FV = tres chicas y rápidas, una atrás de la otra.
 ## Un elemento puede tener dos hechizos, no más: uno empieza con un toque y el otro manteniendo.
 ## Sólo cuenta cómo se tocó el primero de la cadena.
+## El ESPÍRITU va aparte: sólo puede ir primero, y los ataques que le siguen le encienden la espada.
 
-enum { FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, ECO, PORTAL, HIELO, TIEMPO, VIDA, LUZ, PLANTA, NECROMANCIA }
+enum { FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, ECO, PORTAL, HIELO, TIEMPO, VIDA, LUZ, PLANTA, NECROMANCIA, ESPIRITU }
 enum { TOQUE, MANTENIDO }  # el modo de la cadena: cómo empezó
-const CANTIDAD := 13
+const CANTIDAD := 14
 const ATAQUES := [FUEGO, VIENTO, TELEQUINESIS, RAYO, PIEDRA, LUZ, PLANTA]
 const AYUDAS := [ECO, PORTAL, HIELO, TIEMPO, VIDA, NECROMANCIA]
-const REPUESTOS := [FUEGO, HIELO, TIEMPO, VIENTO, RAYO, VIDA, PIEDRA, PORTAL, TELEQUINESIS, ECO, LUZ, PLANTA, NECROMANCIA]  # en qué orden se reparten
+const REPUESTOS := [FUEGO, HIELO, TIEMPO, VIENTO, RAYO, VIDA, PIEDRA, PORTAL, TELEQUINESIS, ECO, LUZ, PLANTA, NECROMANCIA, ESPIRITU]  # en qué orden se reparten
 
 const TECLAS := [KEY_Q, KEY_W, KEY_E, KEY_R]  # los lugares del bastón
 const LETRAS := ["Q", "W", "E", "R"]
-const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "Portal", "Hielo", "Tiempo", "Vida", "Luz", "Planta", "Necromancia"]
-const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae y electrocuta", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive", "haz que barre", "raíces que agarran", "levanta a los muertos"]
+const NOMBRES := ["Fuego", "Viento", "Telequinesis", "Rayo", "Piedra", "Eco", "Portal", "Hielo", "Tiempo", "Vida", "Luz", "Planta", "Necromancia", "Espíritu"]
+const SOLO := ["bola que explota", "ráfaga que empuja", "agarrar y revolear", "cae y electrocuta", "roca que cae", "un doble que te copia", "dos puertas", "pared que corta el paso", "pulso lento al aliado", "cura o revive", "haz que barre", "raíces que agarran", "levanta a los muertos", "soldado fantasma"]
 const AL_MANTENER := {FUEGO: "anillo que gira", VIDA: "cura alrededor"}
-const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "un doble más", "más duran", "más ancha", "más dura", "más vida", "encandila", "deja clavado", "un muerto más"]
-const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared", "tiempo", "vida", "haz", "raíces", "muertos"]
+const SUMADO := ["quema y se contagia", "más veloz", "dobla al cursor", "salta a uno más", "pesa y atraviesa", "un doble más", "más duran", "más ancha", "más dura", "más vida", "encandila", "deja clavado", "un muerto más", "más grande"]
+## Lo que cada ataque le suma a un soldado.
+const AL_ESPIRITU := {FUEGO: "espada que quema", VIENTO: "más rápido", TELEQUINESIS: "ataca donde apuntás", RAYO: "su golpe salta", PIEDRA: "más duro y pesado", LUZ: "su golpe encandila", PLANTA: "su golpe deja clavado"}
+const FORMA := ["bola", "ráfaga", "agarre", "rayo", "roca", "doble", "puertas", "pared", "tiempo", "vida", "haz", "raíces", "muertos", "soldado"]
 const FORMA_MANTENIDA := {FUEGO: "anillo", VIDA: "cura alrededor"}
 const EFECTO := {FUEGO: "quema", VIENTO: "veloz", TELEQUINESIS: "dobla", RAYO: "salta", PIEDRA: "pesa", LUZ: "encandila", PLANTA: "clava"}
 const COLORES := [
@@ -29,7 +32,8 @@ const COLORES := [
 	Color(0.4, 0.75, 1.0), Color(0.8, 0.62, 0.42), Color(0.95, 0.5, 0.75),
 	Color(0.2, 0.9, 0.55), Color(0.8, 0.93, 1.0),
 	Color(1.0, 0.82, 0.3), Color(0.65, 1.0, 0.25),
-	Color(1.0, 0.96, 0.72), Color(0.3, 0.62, 0.16), Color(0.75, 0.12, 0.28)]
+	Color(1.0, 0.96, 0.72), Color(0.3, 0.62, 0.16), Color(0.75, 0.12, 0.28),
+	Color(0.38, 0.46, 1.0)]
 
 
 static func es_ayuda(p: int) -> bool:
@@ -40,6 +44,8 @@ static func es_ayuda(p: int) -> bool:
 static func se_mezcla(cadena: Array, p: int) -> bool:
 	if cadena.is_empty() or p == cadena[0]:
 		return true
+	if p == ESPIRITU:
+		return false
 	return not es_ayuda(cadena[0]) and not es_ayuda(p)
 
 

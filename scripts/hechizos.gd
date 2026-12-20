@@ -9,6 +9,7 @@ const MAX_ORBES := 60
 const DANO_A_MAGOS := 0.55  # un mago aguanta más que un dummy
 const ENTRE_GOLPES := 0.17
 const MAX_MUERTOS := 8  # cuántos levantados andan a la vez
+const MAX_ESPIRITUS := 5  # de cada mago; si invoca otro, se va el que menos le queda
 
 ## Lo que lleva un mago con la mente. Sólo lo sabe el que manda.
 class Agarre:
@@ -32,7 +33,7 @@ func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: 
 	if modo == Poderes.MANTENIDO:
 		_apagar_sostenido(mago, cadena, factor, dir, hechizo)
 		return
-	if not Poderes.es_ayuda(forma) and forma != Poderes.TELEQUINESIS:
+	if not Poderes.es_ayuda(forma) and forma != Poderes.TELEQUINESIS and forma != Poderes.ESPIRITU:
 		# La patada: cuanto más grande, más te tira.
 		mago.empujar(-dir * minf(17.0, 1.0 + 1.35 * potencia) + Vector3.UP * clampf(potencia - 4.0, 0.0, 10.0) * 0.6)
 		Juego.actual.efectos.brote(forma, mago.mano(), 6 + int(minf(potencia, 25.0) * 2), 4.0 + minf(potencia, 15.0), 0.5 + minf(potencia, 15.0) * 0.07, 0.35, dir)
@@ -109,6 +110,9 @@ func _soltar_golpe(quien: int, origen: Vector3, mira: Vector3, g: Golpe, id: int
 		Poderes.TELEQUINESIS:
 			if Red.manda():
 				_agarrar(quien, mira, g)
+		Poderes.ESPIRITU:
+			if Red.manda():
+				_invocar(quien, mira + dir.cross(Vector3.UP) * 1.8 * _lado(lugar), g)
 
 
 ## 0, 1, -1, 2, -2…
@@ -309,7 +313,7 @@ func _levantar(mago: Mago, potencia: float, mira: Vector3, n: int) -> void:
 		var donde := j.lugar_resto(k)
 		return donde != Vector3.INF and _plana(donde - mira) < 3.5 + 0.5 * n)
 	hay.sort_custom(func(a: int, b: int) -> bool: return _plana(j.lugar_resto(a) - mira) < _plana(j.lugar_resto(b) - mira))
-	var andan := j.dummies.filter(func(d: Dummy) -> bool: return d.bando != 0 and not d.muerto).size()
+	var andan := j.dummies.filter(func(d: Dummy) -> bool: return d.bando != 0 and not d.muerto and not d is Espiritu).size()
 	hay = hay.slice(0, maxi(0, mini(n, MAX_MUERTOS - andan)))
 	if hay.is_empty():
 		Red.mundo("sin_muertos", [mago.quien])
@@ -323,6 +327,21 @@ func _levantar(mago: Mago, potencia: float, mira: Vector3, n: int) -> void:
 				cual = d.indice
 				break
 		Red.mundo("zombi", [cual, r.tipo, _adentro(j.lugar_resto(k)) + Vector3.UP * 0.1, mago.quien, r.nivel, dura, k])
+
+
+## Un soldado por golpe. Los que ya se fueron dejan su número libre para el que viene.
+func _invocar(quien: int, donde: Vector3, g: Golpe) -> void:
+	var j := Juego.actual
+	var mios := j.dummies.filter(func(d: Dummy) -> bool: return d is Espiritu and not d.muerto and d.bando == quien)
+	if mios.size() >= MAX_ESPIRITUS:
+		mios.sort_custom(func(a: Espiritu, b: Espiritu) -> bool: return a.dura < b.dura)
+		(mios[0] as Espiritu)._morir(Vector3.ZERO)
+	var cual := j.dummies.size()
+	for d in j.dummies:
+		if d is Espiritu and d.muerto:
+			cual = d.indice
+			break
+	Red.mundo("espiritu", [cual, _adentro(donde) + Vector3.UP * 0.1, quien, PackedInt32Array(g.cadena), g.potencia, 14.0 + 2.0 * g.potencia])
 
 
 ## Al aliado que apuntás le alarga el pulso; si no hay, frena a los bichos de la zona; si no hay

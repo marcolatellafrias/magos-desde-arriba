@@ -25,14 +25,14 @@ func _ready() -> void:
 		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(_sacar.bind(i))
 		_lugares.append(b)
-	_titulo(v, "Todos los elementos: arriba los ataques, abajo las ayudas")
+	_titulo(v, "Todos los elementos: arriba los ataques, abajo las ayudas y el espíritu")
 	var grilla := GridContainer.new()
 	grilla.columns = Poderes.ATAQUES.size()
 	grilla.add_theme_constant_override("h_separation", 10)
 	grilla.add_theme_constant_override("v_separation", 10)
 	v.add_child(grilla)
 	_cartas.resize(Poderes.CANTIDAD)
-	for p: int in Poderes.ATAQUES + Poderes.AYUDAS:
+	for p: int in Poderes.ATAQUES + Poderes.AYUDAS + [Poderes.ESPIRITU]:
 		var b := _boton(grilla, Vector2(ANCHO, ALTO))
 		b.pressed.connect(_poner.bind(p))
 		b.draw.connect(_dibujar.bind(b, p))
@@ -110,7 +110,7 @@ func _poner(p: int) -> void:
 
 
 func _mostrar() -> void:
-	_nota.text = "Los ataques se mezclan entre ellos. Las ayudas, no: encadená la misma para que crezca."
+	_nota.text = "Los ataques se mezclan entre ellos. Las ayudas, no: encadená la misma para que crezca. Espíritu va primero, y le podés sumar ataques."
 	for i in _lugares.size():
 		_lugares[i].visible = i < Mago.gemas.size()
 		if not _lugares[i].visible:
@@ -137,11 +137,14 @@ func _dibujar(b: Button, p: int) -> void:
 	if b.disabled:
 		b.draw_string(f, Vector2(10, 52), "Lo tiene " + str(Red.jugadores[Red.duenio(p)].nombre), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 16, 13, Color(1, 1, 1, 0.6))
 		return
-	var lineas := [[Poderes.SOLO[p], 1.0]]
-	if Poderes.AL_MANTENER.has(p):
-		lineas.append(["▬ " + Poderes.AL_MANTENER[p], 1.0])
-	lineas.append([("+ " if Poderes.es_ayuda(p) else "sumado: ") + Poderes.SUMADO[p], 0.65])
-	for i in lineas.size():
-		b.draw_string(f, Vector2(10, 104 - 18 * (lineas.size() - 1 - i)), lineas[i][0], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13, Color(1, 1, 1, lineas[i][1]))
-	var notas: Array = Conjuro.FIGURAS[p]
-	Juego.actual.hud.figura(b, Vector2(14.0 + (0.0 if notas.is_empty() else notas[-1][0] * 26.0), 20), p, -1)
+	var hud := Juego.actual.hud
+	var suma: String = ("+ " if Poderes.es_ayuda(p) or p == Poderes.ESPIRITU else "sumado: ") + Poderes.SUMADO[p]
+	b.draw_string(f, Vector2(10, 104), suma, HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13, Color(1, 1, 1, 0.65))
+	if Poderes.AL_MANTENER.has(p):  # dos hechizos, cada uno con su dibujo
+		for modo: int in [Poderes.TOQUE, Poderes.MANTENIDO]:
+			var y := 46.0 + 22.0 * modo
+			hud.escribir(b, Vector2(15, y), Conjuro.empieza(p, modo), -1, 13.0)
+			b.draw_string(f, Vector2(50, y + 5), Poderes.AL_MANTENER[p] if modo == Poderes.MANTENIDO else Poderes.SOLO[p], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 52, 13)
+		return
+	hud.escribir(b, Vector2(15, 42), Conjuro.empieza(p, Poderes.TOQUE))
+	b.draw_string(f, Vector2(10, 82), Poderes.SOLO[p], HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13)

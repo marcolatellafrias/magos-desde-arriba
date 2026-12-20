@@ -118,6 +118,7 @@ func _draw() -> void:
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
 			"Fuego y Vida tienen dos hechizos: un toque, o mantener el primero. El mantenido dura mientras sigas el ritmo",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
+			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
 			"Un golpe de 4 desmembra y uno de 7 desintegra: a ése sólo lo revive el altar",
 			"Telequinesis: dejá apretado el clic, revoleá y soltá", "T: con o sin círculo   ·   H: esconder esto"]
@@ -182,11 +183,19 @@ func _poderes(c: Conjuro) -> void:
 		draw_rect(caja, Color(color, 0.8), false, 2.0)
 		_texto(caja.position + Vector2(12, 33), Poderes.LETRAS[i], 28, color.lerp(Color.WHITE, g))
 		_texto(caja.position + Vector2(46, 30), Poderes.NOMBRES[p], 18, Color.WHITE if va else Color(1, 1, 1, 0.4))
-		figura(self, caja.position + Vector2(ancho - 24, 6), p, c.indice if c.figura == p else -1)
-		if c.cadena.is_empty() and Poderes.AL_MANTENER.has(p):  # dos hechizos
-			_texto(caja.position + Vector2(12, 53), "toque: " + Poderes.SOLO[p], 13, Color(1, 1, 1, 0.85))
-			_texto(caja.position + Vector2(12, 70), "mantener: " + Poderes.AL_MANTENER[p], 13, Color(1, 1, 1, 0.85))
+		var toca := c.indice if c.figura == p else -1
+		if c.cadena.is_empty() and Poderes.AL_MANTENER.has(p):  # dos hechizos, cada uno con su dibujo
+			var cual := -1  # el que se está tocando
+			if toca != -1:
+				cual = Poderes.MANTENIDO if c.modo == Poderes.MANTENIDO or (c.duda and c.mantenido() >= 0.0) else Poderes.TOQUE
+			for modo: int in [Poderes.TOQUE, Poderes.MANTENIDO]:
+				var donde := caja.position + Vector2(16, 48 + 18 * modo)
+				var claro := 0.9 if cual == -1 or cual == modo else 0.3
+				escribir(self, donde, Conjuro.empieza(p, modo), toca if cual == modo else -1, 20.0, claro)
+				_texto(donde + Vector2(50, 5), Poderes.AL_MANTENER[p] if modo == Poderes.MANTENIDO else Poderes.SOLO[p], 14, Color(1, 1, 1, claro))
 		else:
+			var notas := [[0.0, Conjuro.TOCAR]] + c.notas_de(c.cadena.size(), p)
+			escribir(self, caja.position + Vector2(ancho - 24 - notas[-1][0] * 26.0, 24), notas, toca)
 			_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
 	_lugares(c, Vector2(medio, y - 19))
 	_cadenas(c, Vector2(medio, y - 66))
@@ -221,7 +230,7 @@ func _que_haria(c: Conjuro, p: int) -> String:
 	if c.modo == Poderes.MANTENIDO and p == cadena[0]:
 		return "una bola más, más rápido" if p == Poderes.FUEGO else "otro latido, cura más"
 	if Poderes.es_ayuda(p) or p != cadena[0]:
-		return "+ " + Poderes.SUMADO[p]
+		return "+ " + (Poderes.AL_ESPIRITU[p] if cadena[0] == Poderes.ESPIRITU and p != cadena[0] else Poderes.SUMADO[p])
 	return "más grande" if cadena[-1] == p else "otro golpe"
 
 
@@ -307,19 +316,15 @@ func _marco(x0: float, x1: float, y: float, r: float, color: Color, grueso: floa
 		draw_line(Vector2(x0, y + r), Vector2(x1, y + r), color, grueso, true)
 
 
-## La figura escrita en `lienzo`, de derecha a izquierda desde `fin`: punto = tocar, barra = mantener.
-func figura(lienzo: CanvasItem, fin: Vector2, poder: int, va: int) -> void:
-	var notas: Array = [[0.0, Conjuro.TOCAR]] + Conjuro.FIGURAS[poder]
-	var largo: float = notas[-1][0] * 26.0
-	var x0 := fin.x - largo
-	var y := fin.y + 18.0
+## Un ritmo escrito en `lienzo`, desde `inicio`: punto = tocar, barra = mantener.
+func escribir(lienzo: CanvasItem, inicio: Vector2, notas: Array, va := -1, paso := 26.0, claro := 1.0) -> void:
 	for i in notas.size():
-		var x: float = x0 + notas[i][0] * 26.0
-		var color := Color.WHITE if i <= va else Color(1, 1, 1, 0.6)
+		var donde := inicio + Vector2(notas[i][0] * paso, 0)
+		var color := Color(1, 1, 1, claro * (1.0 if i <= va else 0.7))
 		if notas[i][1] == Conjuro.SOLTAR:
-			lienzo.draw_line(Vector2(x0 + notas[i - 1][0] * 26.0, y), Vector2(x, y), color, 6.0)
-		else:
-			lienzo.draw_circle(Vector2(x, y), 4.5, color)
+			lienzo.draw_line(inicio + Vector2(notas[i - 1][0] * paso, 0), donde, color, 6.0)
+		elif i + 1 == notas.size() or notas[i + 1][1] == Conjuro.TOCAR:  # la que se mantiene es sólo barra
+			lienzo.draw_circle(donde, 4.5, color)
 
 
 func _texto(donde: Vector2, texto: String, tam: int, color: Color) -> void:

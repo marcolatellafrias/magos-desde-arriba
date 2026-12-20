@@ -4,7 +4,7 @@ extends Dummy
 ## Va por el que está más cerca, y más todavía por el que está cargando un hechizo grande.
 ## Piensa sólo en la máquina que manda; las demás lo copian.
 
-enum { DUENDE, BRUJO, OGRO, MUNECO }
+enum { DUENDE, BRUJO, OGRO, MUNECO, ESPIRITU }
 ## `peso` divide lo que lo empujan; `aviso` son los segundos que levanta los brazos antes de pegar.
 const TIPOS := [
 	{"nombre": "duende", "vida": 35.0, "peso": 0.7, "talla": 0.75, "rapidez": 4.4, "alcance": 1.3, "aviso": 0.35, "espera": 1.0, "dano": 7.0,
@@ -14,7 +14,9 @@ const TIPOS := [
 	{"nombre": "ogro", "vida": 280.0, "peso": 4.0, "talla": 1.75, "rapidez": 1.8, "alcance": 2.6, "aviso": 1.0, "espera": 1.6, "dano": 34.0,
 		"piel": Color(0.5, 0.42, 0.38), "ropa": Color(0.3, 0.3, 0.34), "pantalon": Color(0.22, 0.2, 0.22)},
 	{"nombre": "muñeco", "vida": 60.0, "peso": 1.0, "talla": 1.0, "rapidez": 3.2, "alcance": 1.3, "aviso": 0.4, "espera": 1.0, "dano": 12.0,  # un dummy levantado
-		"piel": Color(0.86, 0.72, 0.45), "ropa": Color(0.72, 0.55, 0.32), "pantalon": Color(0.5, 0.36, 0.22)}]
+		"piel": Color(0.86, 0.72, 0.45), "ropa": Color(0.72, 0.55, 0.32), "pantalon": Color(0.5, 0.36, 0.22)},
+	{"nombre": "espíritu", "vida": 60.0, "peso": 1.0, "talla": 1.0, "rapidez": 3.6, "alcance": 1.6, "aviso": 0.4, "espera": 1.0, "dano": 10.0,  # los números salen de Espiritu
+		"piel": Color.WHITE, "ropa": Color.WHITE, "pantalon": Color.WHITE}]
 
 var tipo := DUENDE
 var _d: Dictionary
@@ -30,8 +32,12 @@ var _humea: CPUParticles3D
 var _aro: MeshInstance3D  # en el piso, para no confundirlo con un enemigo
 
 
+func _datos() -> Dictionary:
+	return TIPOS[tipo]
+
+
 func _ready() -> void:
-	_d = TIPOS[tipo]
+	_d = _datos()
 	vida_max = _d.vida
 	peso = _d.peso
 	talla = _d.talla
@@ -118,7 +124,7 @@ func _physics_process(delta: float) -> void:
 func _morir(impulso: Vector3, con := -1, fuerza := 1.0) -> void:
 	if bando != 0:
 		lento = 0.0
-		con = Poderes.NECROMANCIA
+		con = Poderes.ESPIRITU if tipo == ESPIRITU else Poderes.NECROMANCIA
 		fuerza = 99.0
 	super(impulso, con, fuerza)
 

@@ -30,7 +30,8 @@ const FIGURAS: Array[Array] = [
 	[[0.5, TOCAR], [1.5, TOCAR], [2.0, TOCAR]],  # vida: dos latidos
 	[[1.0, SOLTAR], [1.5, TOCAR]],  # luz: mantener, y un toque que la suelta
 	[[1.0, TOCAR], [1.5, TOCAR]],  # planta: lento, y brota
-	[[1.5, TOCAR], [2.0, TOCAR]]]  # necromancia: golpean la puerta, y contestan
+	[[1.5, TOCAR], [2.0, TOCAR]],  # necromancia: golpean la puerta, y contestan
+	[[0.5, TOCAR], [1.0, TOCAR], [2.0, TOCAR]]]  # espíritu: un redoble de marcha
 ## El segundo hechizo de un elemento: empieza manteniendo. Una vez prendido, cada eslabón de ese
 ## elemento es un toque por pulso, y así se sostiene.
 const MANTENER := {Poderes.FUEGO: [[1.0, SOLTAR]], Poderes.VIDA: [[1.0, SOLTAR]]}
@@ -86,6 +87,11 @@ func copiar(f: Array) -> void:
 	duda = f[9]
 	if figura != -1 and indice >= notas().size():  # justo la terminó
 		figura = -1
+
+
+## Cómo empieza ese hechizo, con la primera nota incluida. El que se mantiene es una barra.
+static func empieza(poder: int, como: int) -> Array:
+	return [[0.0, TOCAR]] + (MANTENER[poder] if como == Poderes.MANTENIDO else FIGURAS[poder])
 
 
 ## Las notas del eslabón `i`, si es de ese poder.

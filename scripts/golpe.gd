@@ -33,7 +33,18 @@ func mod(poder: int) -> int:
 
 ## De qué muere el que muere por este golpe.
 func muerte() -> int:
+	if forma == Poderes.ESPIRITU:  # lo mata la espada, encendida con lo último que le sumaron
+		return -1 if cadena[-1] == forma else int(cadena[-1])
 	return cadena[0]
+
+
+## El color de lo que más lo modifica; si nada, el suyo.
+func color_mod() -> Color:
+	var cual := forma
+	for p in Poderes.ATAQUES:
+		if mod(p) > 0 and (cual == forma or mod(p) > mod(cual)):
+			cual = p
+	return Poderes.COLORES[cual]
 
 
 ## Segundos que deja electrocutado.

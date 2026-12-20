@@ -67,6 +67,12 @@ Las ayudas (no se mezclan; qué hace, encadenar más)
   Vida, manteniendo: cura a todos los que estén cerca, y de a poco revive.
   Tiempo y Vida: apuntale al compañero. Si no hay nadie cerca del cursor, son para vos.
 
+Espíritu (sólo puede ir primero, y se le suman ataques)
+  Un soldado fantasma que pelea para vos un rato. Cuantos más espíritus y mejor el ritmo, más grande, fuerte
+  y duradero. Hasta cinco a la vez. Volver al espíritu es otro soldado.
+  Fuego: su espada quema. Viento: más rápido. Piedra: más duro y pesado. Rayo: su golpe salta.
+  Luz: encandila. Planta: deja clavado. Telequinesis: ataca al que apuntás con el cursor.
+
 Cofres, pociones y herrería
   Hay cuatro cofres en las esquinas. Al abrirlos, lo de adentro salta al piso, y al rato se vuelven a llenar.
   Los bichos también dejan cosas.

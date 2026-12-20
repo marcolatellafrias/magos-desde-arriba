@@ -290,6 +290,11 @@ static func materia(poder: int, cantidad: int, vida: float, tam: float) -> CPUPa
 			p.anim_speed_min = 1.0
 			p.anim_speed_max = 1.0
 			p.gravity = Vector3.UP * 2.0
+		Poderes.ESPIRITU:  # niebla que brilla
+			p = _emisor("bocanada", true, 4, cantidad, vida * 1.5, tam * 0.9, 1.8, [Color(c, 0), Color(c, 0.16), Color(0.2, 0.2, 0.7, 0)])
+			p.anim_speed_min = 1.0
+			p.anim_speed_max = 1.0
+			p.gravity = Vector3.UP * 1.5
 		_:
 			p = _emisor("bocanada", false, 4, cantidad, vida * 1.3, tam * 1.1, 1.9, [Color(0.62, 0.52, 0.4, 0.75), Color(0.5, 0.42, 0.33, 0.5), Color(0.4, 0.35, 0.3, 0)])
 			p.anim_speed_min = 1.0

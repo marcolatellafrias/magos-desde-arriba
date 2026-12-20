@@ -79,6 +79,10 @@ func _ready() -> void:
 	_tono("necro", 1.6, func(t: float) -> float:
 		var f := 92.0 * t - 11.0 * t * t + 0.35 * _s(4.5, t)
 		return (_sierra(f) + 0.8 * _sierra(f * 1.06) + 0.5 * _s(46, t)) * minf(1.0, t * 5.0) * exp(-t * 2.0) * 0.3)
+	# El espíritu es un cuerno de guerra, de muy lejos.
+	_tono("espiritu", 1.5, func(t: float) -> float:
+		var f := 73.4 * t + 0.12 * _s(5, t)
+		return (_sierra(f) * 0.5 + _s(73.4, t) + 0.6 * _s(110.1, t) + 0.35 * _s(146.8, t) + 0.1 * _ruido()) * minf(1.0, t * 6.0) * exp(-t * 2.2) * 0.35)
 	_filtrado("chof", 0.22, 0.4, 16.0, 45.0)
 	_filtrado("golpe", 0.35, 0.08, 12.0, 46.0)
 	_filtrado("explosion", 2.2, 0.11, 2.3, 36.0)

@@ -76,6 +76,9 @@ static func desintegrar(donde: Vector3, con: int, impulso: Vector3, talla: float
 			for i in 7:
 				trozo(medio + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * talla, randf_range(0.1, 0.2) * talla, Vector3(randf_range(-2, 2), randf_range(1, 4), randf_range(-2, 2)), false, HUESO)
 			Juego.actual.sonidos.tocar("necro", 1.5, -8.0)
+		Poderes.ESPIRITU:  # se deshace en el aire
+			e.brote(Poderes.ESPIRITU, medio, 40, 3.0, 0.5 * talla, 1.1)
+			Juego.actual.sonidos.tocar("espiritu", 1.6, -9.0)
 		Poderes.HIELO:
 			e.brote(Poderes.HIELO, medio, 70, 9.0, 0.9, 0.9)
 			e.humo(medio, 10, 0.9, Color(0.7, 0.85, 0.95))

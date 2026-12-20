@@ -440,6 +440,22 @@ func pasar(que: String, d: Array) -> void:
 				restos.erase(d[6])
 			(dummies[d[0]] as Enemigo).levantarse(d[2], d[3], d[4], d[5])
 			sonidos.tocar("necro", randf_range(1.2, 1.6), -7.0)
+		"espiritu":  # cuál, dónde, de quién, su cadena, con qué potencia, cuánto dura
+			var e := Espiritu.new()
+			e.golpe = Golpe.con(Array(d[3]), d[4])
+			e.indice = d[0]
+			if d[0] < dummies.size():
+				dummies[d[0]].queue_free()
+				dummies[d[0]] = e
+			else:
+				dummies.append(e)
+			e.position = d[1]
+			add_child(e)
+			e.aparecer(d[1], d[2], d[5])
+			sonidos.tocar("espiritu", clampf(1.3 - 0.15 * e.talla, 0.6, 1.3), -6.0 + e.talla)
+		"espadazo":
+			if d[0] < dummies.size() and dummies[d[0]] is Espiritu:
+				(dummies[d[0]] as Espiritu).espadazo()
 		"sin_muertos":
 			if magos.has(d[0]):
 				magos[d[0]].decir("No hay muertos cerca del cursor", Poderes.COLORES[Poderes.NECROMANCIA].lightened(0.3), 1)
