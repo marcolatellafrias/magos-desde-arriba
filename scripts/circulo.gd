@@ -10,7 +10,8 @@ extends MeshInstance3D
 ## Las formas de dibujarlo: se cambian con la C y quedan guardadas en Opciones.
 const ESTILOS := [["Runas", "la de siempre"], ["Limpio", "aros perfectos; tiemblan sólo las runas"], ["Surco", "una zanja en el piso que se prende"],
 	["Luz", "un charco de luz que se achica"], ["Polvo", "el hechizo chupa el polvo del piso"], ["Reloj", "las notas giran y se tocan adelante del mago"],
-	["Latido", "el piso late bajo los pies"]]
+	["Latido", "el piso late bajo los pies"], ["Nada", "sin círculo: de oído y mirando al mago"]]
+const NADA := 7
 const LADO := 5.6
 const MAX_AROS := 6
 const CODIGO := """
@@ -244,6 +245,7 @@ func romper() -> void:
 
 func actualizar(c: Conjuro, donde: Vector3, delta: float) -> void:
 	global_position = Vector3(donde.x, 0.045, donde.z)
+	visible = Opciones.circulo != NADA
 	var andando := c.activo() or c.espera_racha >= 0.0
 	var meta := 0.0
 	if andando:

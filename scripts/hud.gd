@@ -118,12 +118,12 @@ func _draw() -> void:
 		var salto: float = 1.0 + maxf(0.0, 0.15 - d.t) * 3.0
 		var y: float = centro.y - 130 - d.t * 25 - (_textos.size() - 1 - i) * 30
 		_centrado(Vector2(centro.x, y), d.texto, int(d.tam * salto), Color(d.color, clampf((1.3 - d.t) * 3.0, 0, 1)))
-	_perillas(j)
+	_perillas()
 	if ayuda:
 		_ayuda()
 
 
-const PERILLAS := {"C": Color(1.0, 0.6, 0.3), "V": Color(0.45, 0.8, 1.0), "B": Color(0.7, 1.0, 0.45), "T": Color(1.0, 0.85, 0.4), "L": Color(0.45, 0.6, 1.0)}
+const PERILLAS := {"C": Color(1.0, 0.6, 0.3), "V": Color(0.45, 0.8, 1.0), "B": Color(0.7, 1.0, 0.45), "L": Color(0.45, 0.6, 1.0)}
 
 ## Cambió una perilla: su renglón se enciende un momento.
 func movio(letra: String) -> void:
@@ -142,10 +142,9 @@ func _tecla(donde: Vector2, letra: String, color: Color) -> float:
 
 
 ## Lo que se cambia con una tecla, y cómo está. Un renglón cada uno, siempre a la vista.
-func _perillas(j: Juego) -> void:
-	var circulo := j.mago.circulo.visible
+func _perillas() -> void:
 	var filas := [["C", "Piso", Circulo.ESTILOS, Opciones.circulo], ["V", "Oído", Sonidos.SENIALES, Opciones.oido], ["B", "Cuerpo", MagoCuerpo.GESTOS, Opciones.gesto],
-		["T", "Círculo", [["no"], ["sí"]], int(circulo)], ["L", "Maná", [["normal"], ["infinito"]], int(Mochila.sin_tope)]]
+		["L", "Maná", [["normal"], ["infinito"]], int(Mochila.sin_tope)]]
 	var y := 14.0
 	for f: Array in filas:
 		var color: Color = PERILLAS[f[0]]
@@ -153,7 +152,7 @@ func _perillas(j: Juego) -> void:
 		draw_rect(Rect2(10, y - 3, 250, 27), Color(0.05, 0.05, 0.09, 0.55).lerp(Color(color, 0.6), brilla * 0.7))
 		_tecla(Vector2(14, y), f[0], color)
 		_texto(Vector2(46, y + 16), f[1], 14, Color(1, 1, 1, 0.6))
-		var apagado: bool = f[0] == "C" and not circulo
+		var apagado: bool = f[2][f[3]][0] in ["Nada", "Sin señal"]
 		_texto(Vector2(108, y + 16), f[2][f[3]][0], 15, Color(1, 1, 1, 0.35) if apagado else color.lerp(Color.WHITE, 0.35 + 0.65 * brilla))
 		# En qué posición está, de cuántas.
 		var n: int = f[2].size()

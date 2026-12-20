@@ -663,7 +663,6 @@ func _unhandled_input(evento: InputEvent) -> void:
 			hud.movio("L")
 		elif evento.physical_keycode == KEY_C:  # cómo se ve el ritmo; con Shift, para atrás
 			Opciones.circulo = _otro("C", Circulo.ESTILOS, Opciones.circulo, evento)
-			mago.circulo.visible = true
 			Opciones.guardar()
 		elif evento.physical_keycode == KEY_V:  # cómo se oye
 			Opciones.oido = _otro("V", Sonidos.SENIALES, Opciones.oido, evento)
@@ -671,9 +670,6 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_B:  # qué hace el mago
 			Opciones.gesto = _otro("B", MagoCuerpo.GESTOS, Opciones.gesto, evento)
 			Opciones.guardar()
-		elif evento.physical_keycode == KEY_T:  # probar a tocar de oído
-			mago.circulo.visible = not mago.circulo.visible
-			hud.movio("T")
 	elif evento is InputEventMouseButton and evento.pressed:
 		if apunta_frasco() and evento.button_index == MOUSE_BUTTON_RIGHT:  # se arrepintió
 			frasco_en_mano = ""
