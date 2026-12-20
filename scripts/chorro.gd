@@ -7,6 +7,7 @@ extends Haz
 var mago: Mago
 var fuerza := 1.0
 var pulso := 0.0  # 1 recién tocada una nota; negativo, recién errada
+var _reloj := 0.0
 var _cadena: Array = []
 
 
@@ -38,6 +39,10 @@ func _physics_process(delta: float) -> void:
 	golpe.fuerza = fuerza
 	pulso = move_toward(pulso, 0.0, 2.6 * delta)
 	_radio = (0.1 + 0.07 * fuerza) * (1.0 + 0.8 * pulso if pulso >= 0.0 else randf_range(0.2, 0.7))
+	var tiembla := mago.conjuro.calor() if not mago.conjuro.con_frase() else 0.0
+	_reloj += delta
+	_radio *= randf_range(1.0 - 0.4 * tiembla, 1.0 + 0.4 * tiembla)
+	dir = dir.rotated(Vector3.UP, (sin(_reloj * 7.0) + 0.6 * sin(_reloj * 17.0)) * 2.2 * tiembla * tiembla * delta)  # inestable, se desvía
 	_alcance = alcance(fuerza) * (1.0 + 0.08 * maxf(0.0, pulso))
 	_luz.light_energy = 1.5 + 0.5 * fuerza
 	_punta.scale = Vector3.ONE * (0.5 + 0.12 * fuerza) * (1.0 + 0.5 * maxf(0.0, pulso))

@@ -89,7 +89,7 @@ func _ready() -> void:
 		if is_instance_valid(_chorro):
 			_chorro.pulso = -1.0
 		circulo.romper())
-	conjuro.apagado.connect(func() -> void:
+	conjuro.apagado.connect(func(_sin_mana: bool) -> void:
 		_vaciar_orbes()
 		sonar("puf", 0.9, -9.0)
 		Red.contar("apaga", [conjuro.foto()]))
@@ -103,7 +103,9 @@ func _ready() -> void:
 	conjuro.seco.connect(func() -> void:
 		sonar("puf", 1.5, -10.0)
 		Juego.actual.hud.sin_mana())
-	conjuro.apagado.connect(func() -> void: Juego.actual.hud.sin_mana())
+	conjuro.apagado.connect(func(sin_mana: bool) -> void:
+		if sin_mana:
+			Juego.actual.hud.sin_mana())
 
 
 func _equipar() -> void:
@@ -607,8 +609,10 @@ func _sostener(delta: float) -> void:
 		conjuro.aumento = (1.5 if furia > 0.0 else 1.0) * (Mochila.potencia(conjuro.cadena[0]) if _soy_yo() else 1.0) * (0.5 if bebe > 0.0 else 1.0)
 		if caido > 0.0 or electrico > 0.0 or congelado > 0.0:
 			conjuro.cortar()
-			conjuro.apagado.emit()
-	if conjuro.rayo > 0.0 and not conjuro.cadena.is_empty() and not muerto:
+			conjuro.apagado.emit(false)
+	var prendido := conjuro.rayo > 0.0 and not conjuro.cadena.is_empty() and not muerto
+	var zona := prendido and Poderes.es_zona(conjuro.modo)
+	if prendido and not zona:
 		if not is_instance_valid(_chorro) or _chorro.is_queued_for_deletion() or not _chorro.es_de(conjuro.cadena):
 			var antes: Variant = null
 			var f := 1.0
@@ -624,12 +628,12 @@ func _sostener(delta: float) -> void:
 		_chorro.queue_free()
 		_chorro = null
 	var cual: int = conjuro.cadena[0] if conjuro.modo == Poderes.MANTENIDO and not conjuro.cadena.is_empty() and not muerto else -1
-	if cual == Poderes.FUEGO:
+	if zona:
 		if _anillo == null:
 			_anillo = Anillo.new()
 			_anillo.mago = self
 			add_child(_anillo)
-		_anillo.seguir(conjuro.cadena)
+		_anillo.seguir(conjuro.cadena, conjuro.rayo)
 	elif _anillo != null:
 		_anillo.queue_free()
 		_anillo = null

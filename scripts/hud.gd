@@ -123,7 +123,7 @@ func _draw() -> void:
 			"Cada uno tiene su ritmo: ● tocar, ▬ mantener y soltar, cuando la línea entra en las runas",
 			"ATAQUES: el primero da la forma, los otros la modifican; volver al primero es otro golpe",
 			"AYUDAS: no se mezclan. Encadenar la misma la hace más grande o más larga",
-			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene tres, Vida dos",
+			"Clic en un recuadro con flecha: elegir la variante de ese elemento. Fuego tiene nueve, Vida dos",
 			"Tiempo y Vida: apuntale a un compañero. Sin nadie cerca, son para vos",
 			"Espíritu: un soldado que pelea para vos. Sólo va primero; los ataques que le sumes le cambian la espada",
 			"Cargar un hechizo atrae a los bichos: cubrí al que carga",
@@ -199,7 +199,7 @@ func _carta(i: int) -> Rect2:
 ## Los renglones del menú de variantes, de abajo para arriba.
 func _opcion(i: int, k: int) -> Rect2:
 	var c := _carta(i)
-	return Rect2(c.position.x, c.position.y - 8.0 - 34.0 * (k + 1), maxf(c.size.x, 236.0), 34)
+	return Rect2(c.position.x, c.position.y - 8.0 - 34.0 * (k + 1), 600.0 if Poderes.DETALLE.has(Mago.gemas[i]) else 236.0, 34)
 
 
 ## Un clic en la pantalla: abre el menú de un recuadro, o elige. Devuelve si lo usó.
@@ -239,6 +239,8 @@ func _menu(c: Conjuro) -> void:
 		draw_rect(r, Color(0.07, 0.07, 0.12, 0.95).lerp(color, 0.35 if puesta else 0.15 if r.has_point(raton) else 0.0))
 		escribir(self, r.position + Vector2(16, 17), Conjuro.empieza(p, modos[k]), -1, 20.0, 1.0)
 		_texto(r.position + Vector2(74, 22), Poderes.dice(p, modos[k]), 15, Color.WHITE if puesta else Color(1, 1, 1, 0.75))
+		if Poderes.DETALLE.has(p):
+			_texto(r.position + Vector2(218, 22), Poderes.DETALLE[p][modos[k]], 14, Color(1, 1, 1, 0.6))
 	draw_rect(_opcion(_abierta, modos.size() - 1).merge(_opcion(_abierta, 0)), Color(color, 0.8), false, 2.0)
 
 
@@ -279,7 +281,9 @@ func _poderes(c: Conjuro) -> void:
 		escribir(self, caja.position + Vector2(ancho - 24 - largo * 26.0, 24), notas, toca)
 		_texto(caja.position + Vector2(12, 62), _que_haria(c, p), 14, Color(1, 1, 1, 0.8))
 	_mana(c, Vector2(medio, y - 19))
-	if c.rayo > 0.0:
+	if c.rayo > 0.0 and not c.con_frase():
+		_prendido(c, Vector2(medio, y - 66))
+	elif c.rayo > 0.0:
 		_frase(c, Vector2(medio, y - 66))
 	else:
 		_cadenas(c, Vector2(medio, y - 66))
@@ -322,11 +326,11 @@ func _que_haria(c: Conjuro, p: int) -> String:
 	if cadena.is_empty():
 		return Poderes.dice(p, c.variante(p))
 	if c.rayo > 0.0 and p == cadena[0]:
-		return "a ritmo: más fuerte"
+		return "a ritmo: lo calma" if c.modo == Poderes.RAYO_SALVAJE else "a ritmo: más fuerte"
 	if not Poderes.se_mezcla(cadena, p):
 		return "no se mezcla"
 	if c.modo == Poderes.MANTENIDO and p == cadena[0]:
-		return "una bola más, más rápido" if p == Poderes.FUEGO else "otro latido, cura más"
+		return "otro latido, cura más"
 	if Poderes.es_ayuda(p) or p != cadena[0]:
 		return "+ " + (Poderes.AL_ESPIRITU[p] if cadena[0] == Poderes.ESPIRITU and p != cadena[0] else Poderes.SUMADO[p])
 	return "más grande" if cadena[-1] == p else "otro golpe"
@@ -399,6 +403,25 @@ func _cadenas(c: Conjuro, medio: Vector2) -> void:
 			cx = fin + 30.0 + ENTRE
 			k += 1
 		x += anchos[gi] + APARTE
+
+
+## Un rayo o una zona prendidos: cuánta fuerza tienen y, abajo, qué tan cerca están de explotar.
+func _prendido(c: Conjuro, medio: Vector2) -> void:
+	var color: Color = Poderes.COLORES[c.cadena[0]]
+	var fondo := Rect2(medio.x - 150, medio.y - 46, 300, 72)
+	draw_rect(fondo, Color(0.05, 0.05, 0.09, 0.78))
+	draw_rect(fondo, color.lerp(ROJO, c.calor()), false, 2.0)
+	_texto(fondo.position + Vector2(12, 20), Poderes.leer(c.cadena, c.modo, roundi(c.rayo)), 14, Color(1, 1, 1, 0.95))
+	_texto(Vector2(fondo.end.x - 82, fondo.position.y + 20), "clic: cortar", 13, Color(1, 1, 1, 0.6))
+	var barra := Rect2(fondo.position + Vector2(12, 32), Vector2(276, 12))
+	draw_rect(barra, Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(barra.position, Vector2(barra.size.x * c.rayo / Conjuro.RAYO_TOPE, 12)), color)
+	var reglas: Dictionary = Poderes.SOSTENIDOS[c.modo]
+	if reglas.has("limite") or reglas.has("salto"):
+		_texto(barra.position + Vector2(0, 29), "inestable", 12, Color(1, 1, 1, 0.6))
+		var riesgo := Rect2(barra.position + Vector2(62, 21), Vector2(214, 7))
+		draw_rect(riesgo, Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(riesgo.position, Vector2(riesgo.size.x * c.calor(), 7)), AMARILLO.lerp(ROJO, c.calor()))
 
 
 ## La frase que pide el rayo, entera, con una línea que la recorre. Lo tocado queda lleno.

@@ -43,13 +43,19 @@ Cómo se conjura
   Cuántas entran depende de tu equipo: 3 sin nada, y hasta 8 con lo mejor. Se ven como huecos arriba de los poderes.
 
   Algunos elementos tienen variantes: hacé clic en su recuadro, abajo, y elegí cuál sale con esa tecla.
-    Fuego  bola que explota            un toque
-           anillo que gira             mantener y soltar a tiempo; sigue mientras toques el ritmo; el clic lo termina
-           rayo                        un toque lo prende; seguí la frase que aparece abajo para alimentarlo
+    Fuego  bola que explota     un toque por eslabón y clic para lanzar
+           zona tranquila       ritmo parejo; si parás o errás, se achica
+           zona que acelera     igual, cada vez más rápida
+           zona al límite       acelera; esperar demasiado o errar explota
+           rayo tranquilo       ritmo parejo; nunca explota
+           rayo a tu paso       cada toque lo hace más fuerte, rápido e inestable; si no tocás, sigue igual
+           rayo salvaje         crece solo y se vuelve inestable; los toques lo calman
+           rayo al límite       acelera; esperar demasiado o errar explota
+           rayo por frases      seguís la frase que aparece abajo; tres errores seguidos y explota
+    Las zonas y los rayos se prenden con un toque, se siguen tocando al pulso y se cortan con el clic.
+    Gastan maná todo el tiempo, más cuanto más fuertes.
     Vida   cura o revive, o cura alrededor (mantener)
-  El rayo: cada nota a tiempo lo hace más fuerte y más largo, y las frases se van complicando. Si una nota la
-  tocás con la tecla de otro ataque, se lo mezcla en vez de alimentarlo. Errar lo achica; tres errores seguidos
-  y te explota. El clic lo termina con una descarga en la punta, más fuerte si cae en una nota.
+  Si una nota la tocás con la tecla de otro ataque, se lo mezcla en vez de alimentarlo.
 
   Con los ataques, el primero de la cadena da la forma: cuantos más de ése, más grande y más fuerte.
   Los demás lo modifican: cuantos más, más se nota.
@@ -65,7 +71,6 @@ Los ataques (se mezclan entre ellos; primero, después)
   Piedra        roca que cae                            pesa, atraviesa y voltea, pero es más lenta
   Luz           haz que barrés con el mouse             encandila: no ve a quién pegarle
   Planta        raíces que corren por abajo del piso    deja clavado en el lugar
-  Fuego, manteniendo: anillo de bolas que gira a tu alrededor. Cada uno que sumás, una bola más.
 
 Las ayudas (no se mezclan; qué hace, encadenar más)
   Eco     un doble que repite tus ataques                            un doble más

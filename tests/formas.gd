@@ -22,20 +22,13 @@ func correr() -> void:
 	var m = j.mago; var c = m.conjuro
 	# toque o mantener
 	await vaciar(); await figura(F); ver(c.cadena == [F] and c.modo == 0, "un toque: bola")
-	await vaciar(); c.elegidas[F] = 1; await mantener(F, "w_mantiene"); ver(c.cadena == [F] and c.modo == 1, "mantener: anillo %s %d" % [c.cadena, c.modo])
-	await vaciar(); await tecla(F); await esperar(1.4); ver(c.cadena.is_empty() and m.bloqueo > -0.5, "si no soltás, pifia"); await tecla(F, false)
+	await vaciar(); c.elegidas[VI] = 1; await mantener(VI, "w_mantiene"); ver(c.cadena == [VI] and c.modo == 1, "mantener: cura alrededor")
+	await vaciar(); await tecla(VI); await esperar(1.4); ver(c.cadena.is_empty() and m.bloqueo > -0.5, "si no soltás, pifia"); await tecla(VI, false)
 	await vaciar(); c.elegidas.erase(F); await figura(F); await hasta_pulso(); await tecla(F); ver( c.cadena == [F, F], "mantener sólo cuenta en el primero"); await tecla(F, false)
 	await vaciar(); await figura(V); ver(c.cadena == [V] and c.modo == 0, "los demás, como siempre")
 	for p in [L, PL, N]:
 		await vaciar(); await cadena_sin(p); ver(c.cadena == [p], "figura de %d" % p)
 	await vaciar(); await figura(L); await hasta_pulso(); await figura(F); await foto("w_hud"); ver(c.cadena == [L, F], "la luz se mezcla")
-	# anillo
-	await vaciar(); var b = quieto(0, Vector3(3.1, 0.1, 5)); await mantener(F); await esperar(0.1)
-	for i in 4: await hasta_pulso(); await tecla(F); await tecla(F, false)
-	ver(c.cadena.size() == 5 and m._anillo._bolas.size() == 6, "seis bolas"); await foto("w_anillo"); await esperar(0.3)
-	ver(b.vida < 1e6 - 40 and b.fuego > 0, "el anillo quema: %.0f" % (1e6 - b.vida))
-	await hasta_pulso(); await figura(R); await esperar(0.15); await foto("w_anillo_r"); await hasta_pulso(); await clic(); await esperar(0.12); await foto("w_suelta")
-	ver(puestos("orbe").size() >= 5 and m._anillo == null, "salen disparadas: %d" % puestos("orbe").size()); await esperar(1.0)
 	# curación alrededor
 	await vaciar(); j.oleadas.alternar(); j.oleadas.calma = 99.0; var a = j.magos[99]; a.set_process(false)
 	a.global_position = Vector3(2.5, 0, 5); a.destino = a.global_position; a.vida = 30.0; m.vida = 50.0

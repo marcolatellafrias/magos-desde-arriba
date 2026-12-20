@@ -34,7 +34,9 @@ func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: 
 		impacto(mago.punta_del_rayo(), Golpe.con(cadena, potencia), mago.quien, hechizo, dir)
 		return
 	if modo == Poderes.MANTENIDO:
-		_apagar_sostenido(mago, cadena, factor, dir, hechizo)
+		mago.sacudir(0.3)  # la curación alrededor: un último latido, más fuerte
+		if Red.manda():
+			latido(mago, cadena.size(), 2.0)
 		return
 	if not Poderes.es_ayuda(forma) and forma != Poderes.TELEQUINESIS and forma != Poderes.ESPIRITU:
 		# La patada: cuanto más grande, más te tira.
@@ -220,22 +222,6 @@ func _roca_del_cielo(quien: int, mira: Vector3, dir: Vector3, g: Golpe, id: int)
 
 
 # --- Lo que se sostiene -------------------------------------------------------
-
-## El clic lo termina: las bolas del anillo salen disparadas, o un último latido más fuerte.
-func _apagar_sostenido(mago: Mago, cadena: Array, factor: float, dir: Vector3, hechizo: int) -> void:
-	mago.sacudir(0.3)
-	if cadena[0] == Poderes.VIDA:
-		if Red.manda():
-			latido(mago, cadena.size(), 2.0)
-		return
-	mago.sonar("lanzar", 0.7, -2.0)
-	var n := Anillo.cuantas(cadena)
-	for i in n:
-		var g := Golpe.con(cadena, factor * (0.8 + 0.3 * cadena.count(Poderes.FUEGO)))
-		g.fuerza = cadena.size() * 0.6
-		var va := dir.rotated(Vector3.UP, TAU * i / n)
-		_soltar_golpe(mago.quien, mago.global_position + Vector3.UP * 1.2 + va * 2.0, mago.global_position + va * 20.0, g, hash([hechizo, i]))
-
 
 ## La curación alrededor: cada pulso acertado cura más, y al caído le va juntando hasta que vuelve.
 func latido(mago: Mago, n: int, veces: float) -> void:

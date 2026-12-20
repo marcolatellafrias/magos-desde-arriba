@@ -79,7 +79,7 @@ Lo juntás pasando por arriba, y la telequinesis se lo trae al que lo perdió.
 
 | | Si va primero | Si lo sumás |
 |---|---|---|
-| **Fuego** | toque: bola que explota. Mantener: anillo de bolas que gira a tu alrededor | quema y se contagia |
+| **Fuego** | bola que explota; también tres zonas y cinco rayos, que se eligen tocando su recuadro | quema y se contagia |
 | **Viento** | ráfaga que empuja y devuelve los tiros | más veloz, y se lleva al que toca |
 | **Telequinesis** | agarrar y revolear | dobla hacia el cursor |
 | **Rayo** | cae donde apuntás y electrocuta | salta a uno más |

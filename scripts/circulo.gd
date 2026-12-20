@@ -131,7 +131,7 @@ func actualizar(c: Conjuro, donde: Vector3, delta: float) -> void:
 	_mat.set_shader_parameter("cola_desde", cola.x)
 	_mat.set_shader_parameter("cola_hasta", cola.y)
 	# Cuanto más la dejás esperar, más se deforma.
-	var espera := c.tiempo / c.periodo() if c.figura == -1 and c.activo() and c.rayo <= 0.0 else 1.2 + 2.0 * maxf(0.0, c.calor() - 0.5)
+	var espera := c.tiempo / c.periodo() if c.figura == -1 and c.activo() and c.rayo <= 0.0 else 1.2 + 2.0 * (maxf(0.0, c.calor() - 0.5) if c.con_frase() else c.calor())
 	_mat.set_shader_parameter("temblor", clampf((espera - 1.2) * 0.6, 0.0, 1.5) + _roto * 2.0)
 	_mat.set_shader_parameter("tinte", _tinte.lerp(Color(1, 0.12, 0.08), maxf(_roto, clampf((espera - 1.5) * 0.6, 0.0, 1.0))))
 	_mat.set_shader_parameter("encendido", _encendido)

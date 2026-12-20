@@ -140,6 +140,10 @@ func _dibujar(b: Button, p: int) -> void:
 	var hud := Juego.actual.hud
 	var suma: String = ("+ " if Poderes.es_ayuda(p) or p == Poderes.ESPIRITU else "sumado: ") + Poderes.SUMADO[p]
 	b.draw_string(f, Vector2(10, 104), suma, HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13, Color(1, 1, 1, 0.65))
+	if Poderes.modos(p).size() > 3:  # no entran: están en su recuadro
+		b.draw_string(f, Vector2(10, 44), "%d variantes" % Poderes.modos(p).size(), HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 13)
+		b.draw_string(f, Vector2(10, 64), "Elegís en el recuadro de abajo", HORIZONTAL_ALIGNMENT_LEFT, ANCHO - 14, 12, Color(1, 1, 1, 0.65))
+		return
 	if Poderes.VARIANTES.has(p):  # se elige tocando su recuadro, abajo
 		var modos := Poderes.modos(p)
 		for k in modos.size():
