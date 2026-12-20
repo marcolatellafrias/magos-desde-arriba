@@ -81,7 +81,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 	elif Juego.actual.taller.visible:
 		Juego.actual.taller.cerrar()
 	elif Juego.actual.mochila.visible:
-		Juego.actual.mochila.hide()
+		Juego.actual.mochila.hide()  # y con ella, lo que esté abierto al lado
 	elif Juego.actual.inventario.visible:
 		Juego.actual.inventario.hide()
 	else:

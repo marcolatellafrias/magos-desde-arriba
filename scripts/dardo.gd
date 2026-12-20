@@ -33,6 +33,8 @@ func rebotar(desde: Vector3, dir: Vector3, de: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if Juego.actual.parado > 0.0:
+		return
 	_vida -= delta
 	global_position += direccion * RAPIDEZ * (2.0 if quien != 0 else 1.0) * delta
 	for p: Puertas in Puesto.todos("puertas"):

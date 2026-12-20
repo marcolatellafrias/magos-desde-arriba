@@ -10,6 +10,7 @@ func matar(con: int, fuerza: float, congela := false):
 	b.recibir(999.0, Vector3(0, 3, -9), con, fuerza)
 	return b
 func cerca(n: String) -> void:
+	if sin_ventana(): return
 	if not fotos: return
 	var sv := SubViewport.new(); sv.size = Vector2i(420, 320); sv.world_3d = root.world_3d
 	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS

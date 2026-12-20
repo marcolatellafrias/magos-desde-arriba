@@ -42,8 +42,6 @@ func abrir(e: Estacion) -> void:
 
 
 func cerrar() -> void:
-	if faena != null:
-		Juego.actual.hud.decir("Lo dejaste por la mitad", Color(1, 0.7, 0.4))
 	faena = null
 	hide()
 
@@ -80,43 +78,18 @@ func _al_tocar(calidad: int, cual: int) -> void:
 	_ultima = calidad
 	var lugar: int = faena.notas[cual].cual
 	estacion.latir(calidad, Items.TIPOS[faena.ingredientes[lugar]].get("color", Color.WHITE))
-	var s := Juego.actual.sonidos
-	if calidad == Conjuro.MAL:
-		s.tocar("puf", 1.2, -8.0)
-		return
-	s.tocar("nota", [1.0, 1.2, 1.335, 1.5, 1.8, 2.0][lugar % 6], -5.0)
-	if calidad == Conjuro.PERFECTO:
-		s.tocar("perfecto", 1.2, -9.0)
+	estacion.sonar(calidad, lugar)
 
 
 func _al_terminar(calidad: int) -> void:
 	faena = null
 	if not Mochila.gastar(_receta.lleva):
 		return
-	var j := Juego.actual
 	if calidad == 0:
 		hide()
-		# Al caldero lo arruina el tiempo: te deja bebé. Al yunque, el fuego.
-		var con := Poderes.TIEMPO if estacion.cual == "caldero" else Poderes.FUEGO
-		j.mago.conjuro.cortar()
-		j.mago._al_pifiar([con, con, con], "Salió mal")
-		return
-	_color_aviso = [Color.WHITE, COLORES[1], COLORES[2]][calidad - 1]
-	j.sonidos.tocar("perfecto", [0.8, 1.0, 1.35][calidad - 1], -2.0)
-	if _receta.sale == "mejora":
-		var b: Dictionary = Mochila.puesto.baston
-		b["m"] = mini(Items.MEJORA_MAXIMA, b.get("m", 0) + calidad)
-		_aviso = "Tu bastón quedó en +%d" % b.m
-		return
-	var item := Items.nuevo(_receta.sale)
-	if Items.de(item).clase == Items.POCION:
-		item["q"] = calidad
-	elif Items.de(item).clase == Items.BASTON and calidad > 1:
-		item["m"] = calidad - 1
-	_aviso = "Salió: " + Items.nombre(item)
-	if not Mochila.agregar(item):
-		j.tirar_item(item)
-		_aviso = "No te entró: quedó en el piso"
+	else:
+		_color_aviso = [Color.WHITE, COLORES[1], COLORES[2]][calidad - 1]
+	_aviso = estacion.entregar(_receta, calidad)
 
 
 # --- Teclas y mouse ----------------------------------------------------------
@@ -167,6 +140,7 @@ func _process(delta: float) -> void:
 	position = Vector2(minf((pantalla.x - ANCHO) / 2.0, hasta - ANCHO), (pantalla.y - ALTO) / 2.0 - 46.0)
 	_golpe = maxf(0.0, _golpe - delta * 4.0)
 	if faena != null:
+		faena.no_falla = Opciones.no_falla
 		faena.avanzar(delta)
 	queue_redraw()
 

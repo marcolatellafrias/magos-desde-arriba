@@ -4,7 +4,7 @@ extends Dummy
 ## Va por el que está más cerca, y más todavía por el que está cargando un hechizo grande.
 ## Piensa sólo en la máquina que manda; las demás lo copian.
 
-enum { DUENDE, BRUJO, OGRO, MUNECO, ESPIRITU }
+enum { DUENDE, BRUJO, OGRO, MUNECO, ESPIRITU, GUARDIAN }
 ## `peso` divide lo que lo empujan; `aviso` son los segundos que levanta los brazos antes de pegar.
 const TIPOS := [
 	{"nombre": "duende", "vida": 35.0, "peso": 0.7, "talla": 0.75, "rapidez": 4.4, "alcance": 1.3, "aviso": 0.35, "espera": 1.0, "dano": 7.0,
@@ -16,7 +16,10 @@ const TIPOS := [
 	{"nombre": "muñeco", "vida": 60.0, "peso": 1.0, "talla": 1.0, "rapidez": 3.2, "alcance": 1.3, "aviso": 0.4, "espera": 1.0, "dano": 12.0,  # un dummy levantado
 		"piel": Color(0.86, 0.72, 0.45), "ropa": Color(0.72, 0.55, 0.32), "pantalon": Color(0.5, 0.36, 0.22)},
 	{"nombre": "espíritu", "vida": 60.0, "peso": 1.0, "talla": 1.0, "rapidez": 3.6, "alcance": 1.6, "aviso": 0.4, "espera": 1.0, "dano": 10.0,  # los números salen de Espiritu
-		"piel": Color.WHITE, "ropa": Color.WHITE, "pantalon": Color.WHITE}]
+		"piel": Color.WHITE, "ropa": Color.WHITE, "pantalon": Color.WHITE},
+	{"nombre": "guardián", "vida": 420.0, "peso": 7.0, "talla": 2.4, "rapidez": 2.1, "alcance": 3.6, "aviso": 0.95, "espera": 1.3, "dano": 36.0,  # el de una ruina
+		"piel": Color(0.36, 0.35, 0.36), "ropa": Color(0.27, 0.265, 0.28), "pantalon": Color(0.22, 0.215, 0.23)}]
+const ABANICO := 5  # dardos que tira de lejos
 
 var tipo := DUENDE
 var _d: Dictionary
@@ -27,9 +30,15 @@ var _rodea := 0.0
 var _lado := Vector3.ZERO
 var _donde := Vector3.ZERO  # dónde cae el golpe que prepara
 var _quieto := 0.0
+var _lejos := false  # el guardián está por tirar, no por pegar
 var dura := 0.0  # segundos que le quedan a uno levantado
 var _humea: CPUParticles3D
 var _aro: MeshInstance3D  # en el piso, para no confundirlo con un enemigo
+
+
+## El ogro y el guardián pegan parecido: un porrazo en el piso.
+func _grande() -> bool:
+	return tipo in [OGRO, GUARDIAN]
 
 
 func _datos() -> Dictionary:
@@ -39,6 +48,8 @@ func _datos() -> Dictionary:
 func _ready() -> void:
 	_d = _datos()
 	vida_max = _d.vida
+	if tipo == GUARDIAN:  # más magos, más aguante
+		vida_max *= 0.5 + 0.5 * Juego.actual.magos.size()
 	peso = _d.peso
 	talla = _d.talla
 	_armar_dummy(_d.piel, _d.ropa, _d.pantalon)
@@ -60,6 +71,13 @@ func _ready() -> void:
 		BRUJO:
 			adornar("cabeza", Efectos.cono(0.26, 0.02, 0.6), Vector3(0, 0.66, 0), _d.ropa)
 			adornar("torso", Efectos.cono(0.42, 0.24, 0.7), Vector3(0, -0.55, 0), _d.ropa)
+		GUARDIAN:
+			for s: float in [-1.0, 1.0]:
+				adornar("cabeza", Efectos.cono(0.09, 0.05, 0.3), Vector3(s * 0.24, 0.42, 0), Color(0.5, 0.46, 0.38))
+				adornar("cabeza", Efectos.cono(0.05, 0.0, 0.3), Vector3(s * 0.27, 0.68, 0), Color(0.5, 0.46, 0.38))
+			adornar("torso", Efectos.caja(Vector3(0.95, 0.24, 0.5)), Vector3(0, 0.3, 0), Color(0.3, 0.295, 0.3))
+			adornar("brazo_d", Efectos.caja(Vector3(0.3, 0.36, 0.36)), Vector3(0, -0.6, -0.1), Color(0.3, 0.295, 0.3))
+			adornar("brazo_i", Efectos.caja(Vector3(0.3, 0.36, 0.36)), Vector3(0, -0.6, -0.1), Color(0.3, 0.295, 0.3))
 		OGRO:
 			for s: float in [-1.0, 1.0]:
 				adornar("cabeza", Efectos.cono(0.06, 0.01, 0.26), Vector3(s * 0.14, 0.48, 0), Color(0.85, 0.8, 0.68))
@@ -206,6 +224,10 @@ func _decidir(delta: float) -> void:
 		elif tipo == BRUJO and lejos < 5.0:
 			andar = -dir * _d.rapidez * ritmo
 		return
+	if tipo == GUARDIAN and _enfria <= 0.0 and lejos > 6.0 and lejos < 13.0:  # de lejos, un abanico
+		_lejos = true
+		_levantar(m.global_position * Vector3(1, 0, 1), null)
+		return
 	mirar(dir, 0.2)
 	var piernas := int(tiene("pierna_i")) + int(tiene("pierna_d"))
 	andar = dir * _d.rapidez * ritmo * [0.45, 0.7, 1.0][piernas]
@@ -215,7 +237,7 @@ func _decidir(delta: float) -> void:
 		var pared := contra.get_parent() as Muro if contra != null else null
 		if pared == null:
 			continue
-		if tipo == OGRO:
+		if _grande():
 			if _enfria <= 0.0:
 				_levantar(global_position + dir * 1.6, pared)
 		elif _rodea <= 0.0:
@@ -240,7 +262,7 @@ func _levantar(donde: Vector3, pared: Muro) -> void:
 ## En todas las máquinas: se ve venir.
 func levantar(segundos: float, donde: Vector3) -> void:
 	alza = segundos + 0.1
-	if tipo == OGRO:
+	if _grande() and donde.distance_to(global_position) < 6.0:
 		Juego.actual.efectos.aviso(donde, 2.2, segundos, Color(1, 0.3, 0.15))
 	elif tipo == BRUJO:
 		Juego.actual.sonidos.tocar("tele", 1.5, -12.0)
@@ -249,23 +271,28 @@ func levantar(segundos: float, donde: Vector3) -> void:
 func _pegar() -> void:
 	var dano: float = _d.dano * (1.5 if furia > 0.0 else 1.0)
 	var dir := ((_donde - global_position) * Vector3(1, 0, 1)).normalized()
+	if _lejos:
+		_lejos = false
+		for k in ABANICO:
+			Red.mundo("dardo", [Red.nuevo_id(), global_position + Vector3.UP * 1.2 + dir * 1.4, dir.rotated(Vector3.UP, (k - (ABANICO - 1) / 2.0) * 0.22), bando])
+		return
 	match tipo:
 		BRUJO:
 			Red.mundo("dardo", [Red.nuevo_id(), global_position + Vector3.UP * 1.2 + dir * 0.7, dir, bando])
 			return
-		OGRO:
+		OGRO, GUARDIAN:
 			Red.mundo("porrazo", [_donde])
 	if is_instance_valid(_pared):
 		Red.mundo("pared", [_pared.numero, dano * 0.2])
 		return
 	for c in _rivales():
-		var fuera := (c.global_position - (_donde if tipo == OGRO else global_position)) * Vector3(1, 0, 1)
-		if c.altura > 2.5 or fuera.length() > (2.2 if tipo == OGRO else 1.8) + (0.5 * (c as Dummy).talla if c is Dummy else 0.0):
+		var fuera := (c.global_position - (_donde if _grande() else global_position)) * Vector3(1, 0, 1)
+		if c.altura > 2.5 or fuera.length() > (2.2 if _grande() else 1.8) + (0.5 * (c as Dummy).talla if c is Dummy else 0.0):
 			continue
-		var empuja := dir * 15.0 + Vector3.UP * 6.0 if tipo == OGRO else dir * 5.0
-		var con := Poderes.PIEDRA if tipo == OGRO else -1
+		var empuja := dir * 15.0 + Vector3.UP * 6.0 if _grande() else dir * 5.0
+		var con := Poderes.PIEDRA if _grande() else -1
 		if c is Mago:
-			Juego.actual.hechizos.lastimar(c as Mago, dano, empuja, con, 3.0 if tipo == OGRO else 1.0)
+			Juego.actual.hechizos.lastimar(c as Mago, dano, empuja, con, 3.0 if _grande() else 1.0)
 		else:
 			(c as Dummy).tirador = bando
-			(c as Dummy).recibir(dano * (1.6 if bando != 0 else 1.0), empuja, con, 3.0 if tipo == OGRO else 1.0)
+			(c as Dummy).recibir(dano * (1.6 if bando != 0 else 1.0), empuja, con, 3.0 if _grande() else 1.0)

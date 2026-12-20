@@ -8,8 +8,9 @@ func correr() -> void:
 	var yo = j.mago; var otro = amigo()
 	await anotar(1.5)
 	# el amigo abre un cofre: lo que cae es lo mismo en los dos lados
-	if not host: j.cofres[1].usar()
-	await a_los(3.0); ver(j.cofres[1].abierto and j.tirados.size() >= 3, "el cofre se abrió acá: %s" % [tipos()])
+	if not host: j.mago.global_position = j.cofres[1].global_position + Vector3(-1.5, 0, 1); j.mago.destino = j.mago.global_position; j.cofres[1].usar()
+	await a_los(3.0); ver(j.cofres[1].abierto and j.botines["c1"].size() >= 3, "el cofre se abrió acá: %d" % j.botines["c1"].size())
+	if not host: for c in j.botines["c1"]: j.pedir("tira", [c, j.mago.global_position + Vector3.UP, j.mago.global_position + Vector3(0, 0, 1)])
 	print("   piso ", tipos())
 	# los dos quieren lo mismo: se lo lleva uno solo
 	await a_los(4.0); var t = j.tirados.values()[0]; var antes: int = M.cuantos(t.item.t); var n: int = t.numero
@@ -17,7 +18,7 @@ func correr() -> void:
 	ver(not j.tirados.has(n), "ya no está en el piso"); print("   me tocaron ", M.cuantos(t.item.t) - antes if is_instance_valid(t) else M.guardado.map(func(g): return [g.item.t, g.item.n]))
 	# el host tira algo y lo junta el amigo
 	await a_los(6.0); if host: j.tirar_item(I.nuevo("perdon"))
-	await a_los(7.5); var p = j.tirados.values().filter(func(x): return x.item.t == "perdon"); ver(p.size() == 1, "lo tirado se ve acá")
+	await a_los(7.5); var p = j.tirados.values().filter(func(x): return x.item.t == "perdon"); ver(p.size() == 1, "lo tirado se ve acá: %s" % [tipos()])
 	if not host and p.size() == 1: j.pedir("toma", [p[0].numero])
 	await a_los(8.5); ver((M.cuantos("perdon") == 1) == (not host), "lo tiene el amigo")
 	# el amigo se cambia de ropa y de bastón
@@ -38,7 +39,7 @@ func correr() -> void:
 	await a_los(15.5); ver(j.magos[1].espera_vida, "cayó el host")
 	if not host:
 		yo._a_salvo = 30.0; yo.global_position = otro.global_position + Vector3(1, 0, 0); yo.destino = yo.global_position
-		M.agregar(I.nuevo("revivir", 1, 2)); yo.tomar(M.pocion("revivir")); ver(M.cuantos("revivir") == 0, "la gasta")
+		var habia: int = M.cuantos("revivir"); M.agregar(I.nuevo("revivir", 1, 2)); yo.tomar(M.pocion("revivir")); ver(M.cuantos("revivir") == habia, "la gasta: %d" % M.cuantos("revivir"))
 	await a_los(16.5); ver(not j.magos[1].muerto and j.magos[1].vida > 30.0, "lo levantó la poción: %.0f" % j.magos[1].vida)
 	if host: j.oleadas.alternar()
 	await a_los(18.0); ver(not j.oleadas.activa, "se cortó")

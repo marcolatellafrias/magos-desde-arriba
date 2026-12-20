@@ -70,19 +70,45 @@ func tiene_mods() -> bool:
 
 
 func rapidez() -> float:
+	if es_aire():
+		return 22.0
+	if Experimentos.de_bolas():
+		var pesa := 0.17 if Experimentos.valor(Experimentos.PROYECTILES, Experimentos.PESO) == 0 else 0.0
+		return 17.0 * (1.0 + 0.6 * mod(Poderes.VIENTO)) / (1.0 + pesa * (_c[forma] - 1))
 	return 16.0 * (1.0 + 0.9 * mod(Poderes.VIENTO)) / (1.0 + 0.15 * mod(Poderes.PIEDRA))
 
 
 ## Cuántos cuerpos atraviesa: por pesado, o por ir tan rápido que ni se entera.
 func atraviesa() -> int:
+	if es_aire():
+		return 99
+	if Experimentos.de_bolas():
+		match Experimentos.valor(Experimentos.PROYECTILES, Experimentos.AL_PEGAR):
+			0:
+				return _c[forma] - 1
+			2:
+				return 99 if es_veloz() else 0
+		return 0
 	return mod(Poderes.PIEDRA) + maxi(0, mod(Poderes.VIENTO) - 4)
+
+
+## La bola de aire del bending: empuja, casi no lastima y pasa por todos.
+func es_aire() -> bool:
+	return forma == Poderes.VIENTO and Experimentos.de_bolas()
 
 
 func radio() -> float:
 	return minf(11.0, 1.2 + 0.5 * potencia)
 
 
+## Con las bolas: si va más rápido que una bola sin viento.
+func es_veloz() -> bool:
+	return rapidez() > 18.0
+
+
 func dano() -> float:
+	if es_aire():
+		return 4.0 * potencia
 	return 21.0 * pow(potencia, 1.08) * (1.0 + 0.3 * mod(Poderes.PIEDRA)) / (1.0 + 0.05 * mod(Poderes.VIENTO))
 
 

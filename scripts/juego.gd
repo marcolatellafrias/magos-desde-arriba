@@ -2,7 +2,7 @@ class_name Juego
 extends Node3D
 ## Arma el nivel, la cámara y la entrada. Todo lo demás se busca por Juego.actual.
 
-const LADO := 34.0
+const LADO := 82.0
 const ALTAR := Vector3(0, 0, -13.0)  # donde vuelven los que quedaron en nada
 const CAMARA := Vector3(0, 17.0, 10.4)
 
@@ -19,6 +19,9 @@ var inventario: PanelInventario
 var pausa: PanelPausa
 var mochila: PanelMochila
 var taller: PanelTaller
+var obrador: Obrador  # en Herrería y Pociones
+var olla: Olla  # el caldero de arrastrar
+var muestrario: Muestrario  # en Efectos y Males
 var cofres: Array[Cofre] = []
 var tirados := {}  # número -> Tirado: los ítems del piso
 var mirado: Usable  # sobre qué está el cursor
@@ -37,8 +40,20 @@ var efectos: Efectos
 var sonidos: Sonidos
 var hud: Hud
 var cursor_forzado: Variant = null  # para las pruebas
+var ruinas: Array[Ruina] = []
+var botin: PanelBotin
+var botines := {}  # de quién ("c0" un cofre, "m3" un bicho muerto, "j1" un jugador caído) -> lo que tiene adentro
+var _sacos := {}  # lo mismo -> su Saco
+var _cuerpos := {}  # número de muerte -> Cadaver
+var _lejos := 0.0
+var _caidos := 0.0
+var pergaminos := {}  # jugador -> el Pergamino que tiene abierto
+var parado := 0.0  # segundos que le quedan a la hora quieta: no se mueve nada menos los magos
+var tinieblas := 0.0  # cuánto oscurece una magia; se pide cada cuadro
 var _marca := 0.0
 var _zoom := 1.0
+var _de_frente := 0.0  # la cámara arriba de un altar, de 0 a 1
+var _mira := Vector3.ZERO  # cómo mira siempre
 
 
 func _ready() -> void:
@@ -47,6 +62,12 @@ func _ready() -> void:
 	get_tree().paused = false
 	if get_tree().get_script() == null:  # las pruebas no usan lo que eligió el jugador
 		Opciones.leer()
+	if get_tree().get_script() != null:  # las pruebas cuentan con el castigo
+		Opciones.castiga = true
+		Opciones.no_falla = false
+		if not Red.activa:
+			Opciones.experimento = 0
+	_poner_rama()
 	Mochila.empezar(get_tree().get_script() != null)
 	_ambiente()
 	_nivel()
@@ -70,6 +91,7 @@ func _ready() -> void:
 	add_child(camara)
 	camara.position = mago.position + CAMARA
 	camara.look_at(mago.position)
+	_mira = camara.rotation
 	efectos = Efectos.new()
 	hechizos = Hechizos.new()
 	add_child(efectos)
@@ -92,12 +114,14 @@ func _ready() -> void:
 	mochila = PanelMochila.new()
 	mochila.hide()
 	capa.add_child(mochila)
+	botin = PanelBotin.new()
+	capa.add_child(botin)
 	taller = PanelTaller.new()
 	capa.add_child(taller)
 	pausa = PanelPausa.new()
 	capa.add_child(pausa)
 	# La primera vez que se abre el juego, se eligen los elementos.
-	inventario.visible = not _ya_eligio and get_tree().get_script() == null
+	inventario.visible = Experimentos.puesto == Experimentos.COMPLETO and not _ya_eligio and get_tree().get_script() == null
 	_ya_eligio = true
 	for donde: Vector3 in [Vector3(0, 0.1, -2), Vector3(-4.5, 0.1, -4), Vector3(4.5, 0.1, -4), Vector3(-2.2, 0.1, -7.5), Vector3(2.2, 0.1, -7.5)]:
 		var d := Dummy.new()
@@ -107,17 +131,18 @@ func _ready() -> void:
 		d.indice = dummies.size()
 		dummies.append(d)
 		add_child(d)
-	for donde: Vector3 in [Vector3(-8, 0.5, 2), Vector3(-9, 0.5, 2.8), Vector3(-8.5, 1.5, 2.3), Vector3(8, 0.5, 1), Vector3(9, 0.5, 2)]:
+	for donde: Vector3 in [Vector3(-8, 0.5, -1.6), Vector3(-9, 0.5, -0.8), Vector3(-8.5, 1.5, -1.3), Vector3(8, 0.5, -2.6), Vector3(9, 0.5, -1.8)]:
 		var caja := Objeto.crear(Vector3.ONE * 0.9, Color(0.5, 0.33, 0.18), 2.0)
 		caja.position = donde
 		add_child(caja)
 		registrar(caja, cosas.size() + 1)
+	_poblar_rama()
 
 
 # --- Cofres, ítems en el piso y estaciones -------------------------------------
 
 func _lugares_de_uso() -> void:
-	for donde: Vector3 in [Vector3(-12.5, 0, -12), Vector3(12.5, 0, -12), Vector3(-12.5, 0, 12.5), Vector3(12.5, 0, 12.5)]:
+	for donde: Vector3 in [Vector3(-12.5, 0, -12), Vector3(12.5, 0, -12), Vector3(-16.5, 0, 5), Vector3(16.5, 0, 5)]:
 		var c := Cofre.new()
 		c.indice = cofres.size()
 		c.position = donde
@@ -141,18 +166,57 @@ func pedir(que: String, datos: Array) -> void:
 
 func atender(quien: int, que: String, d: Array) -> void:
 	match que:
-		"abre":
-			if cofres[d[0]].abierto:
+		"ruina":
+			if d[0] < ruinas.size():
+				ruinas[d[0]].decidir(quien, d.slice(1))
+		"pergamino":
+			Red.mundo("pergamino", [quien] + d)
+		"muestra":
+			Red.mundo("muestra", d)
+		"mira":  # abre un cofre o revisa un muerto
+			if d[0][0] == "c":
+				if not botines.has(d[0]):
+					Red.mundo("botin", [d[0], Items.botin()])
+				_miran[d[0]] = _miran.get(d[0], 0) + 1
+				Red.mundo("cofre", [int(d[0].substr(1)), true])
+		"cierra":
+			if d[0][0] == "c":
+				_miran[d[0]] = maxi(0, _miran.get(d[0], 0) - 1)
+				if _miran[d[0]] == 0:
+					Red.mundo("cofre", [int(d[0].substr(1)), false])
+		"saca":  # de dónde, qué
+			var queda: Array = botines.get(d[0], []).duplicate()
+			var cual := queda.find(d[1])
+			if cual == -1:  # se lo llevó otro
 				return
-			Red.mundo("cofre", [d[0], true])
-			var c := cofres[d[0]]
-			var cosas_de_adentro := Items.botin()
-			for i in cosas_de_adentro.size():
-				# En abanico, para el lado del centro de la arena.
-				var a := atan2(-c.position.x, -c.position.z) + (i - (cosas_de_adentro.size() - 1) / 2.0) * 0.55
-				_cae(cosas_de_adentro[i], c.position + Vector3.UP * 0.5, c.position + Vector3(sin(a), 0, cos(a)) * (1.9 + 0.5 * (i % 2)))
+			queda.remove_at(cual)
+			if d[1].has("suelto"):  # es lo que estaba tirado al lado
+				Red.mundo("tomado", [d[1].suelto, 0])
+			Red.mundo("botin", [d[0], queda])
+			Red.mundo("recibe", [quien, Items.limpio(d[1])])
+		"mete":
+			if botines.has(d[0]) and Items.vale(d[1]):
+				Red.mundo("botin", [d[0], botines[d[0]] + [d[1]]])
+			else:
+				_cae(d[1], magos[quien].global_position + Vector3.UP, magos[quien].global_position)
+		"mi_cuerpo":  # lo que llevaba: el bastón cae al lado, y se puede sacar de los dos lados
+			var m: Mago = magos[quien]
+			var aca := m.global_position * Vector3(1, 0, 1)
+			var lleva := []
+			for c: Dictionary in d[0]:
+				c = c.duplicate()
+				if Items.de(c).clase == Items.BASTON and c.get("lugar", "baston") == "baston":
+					c["suelto"] = _cae(Items.limpio(c), aca + Vector3.UP * 1.3, aca + Vector3(1.5, 0, 0.6).rotated(Vector3.UP, randf() * TAU))
+				lleva.append(c)
+			Red.mundo("botin", ["j%d" % quien, lleva])
+			if Experimentos.puesto == Experimentos.REVIVIR:
+				_tirar_carne(aca)
 		"toma":
 			if tirados.has(d[0]):
+				for de: String in botines:  # si era de un muerto, ya no lo tiene encima
+					var queda: Array = botines[de].filter(func(c: Dictionary) -> bool: return c.get("suelto", -1) != d[0])
+					if queda.size() < botines[de].size():
+						Red.mundo("botin", [de, queda])
 				Red.mundo("tomado", [d[0], quien])
 		"tira":
 			if Items.vale(d[0]):
@@ -165,14 +229,61 @@ func atender(quien: int, que: String, d: Array) -> void:
 				Red.mundo("revive", [d[0], d[1] * (0.5 if m.nivel == Muertes.DESMEMBRADO else 1.0)])
 
 
-func _cae(item: Dictionary, desde: Vector3, hasta: Vector3) -> void:
+func _cae(item: Dictionary, desde: Vector3, hasta: Vector3) -> int:
 	if tirados.size() >= 60:  # el más viejo se pierde, si no es un bastón
 		for n: int in tirados:
 			if Items.de(tirados[n].item).clase != Items.BASTON:
 				Red.mundo("tomado", [n, 0])
 				break
 	var l := LADO / 2.0 - 2.6
-	Red.mundo("cae", [Red.nuevo_id(), item, desde, Vector3(clampf(hasta.x, -l, l), 0, clampf(hasta.z, -l, l))])
+	var id := Red.nuevo_id()
+	Red.mundo("cae", [id, item, desde, Vector3(clampf(hasta.x, -l, l), 0, clampf(hasta.z, -l, l))])
+	return id
+
+
+func _tirar_carne(donde: Vector3) -> void:
+	for k in 3:
+		var a := TAU * (k + randf()) / 3.0
+		_cae(Items.nuevo("carne"), donde + Vector3.UP, donde + Vector3(cos(a), 0, sin(a)) * randf_range(1.2, 2.0))
+
+
+var _miran := {}  # cofre -> cuántos lo tienen abierto
+
+func abrir_botin(u: Usable, clave: String) -> void:
+	botin.cerrar()
+	inventario.hide()
+	mochila.show()
+	botin.abrir(u, clave)
+	pedir("mira", [clave])
+
+
+## Ese cuerpo ya no se puede revisar.
+func soltar_saco(clave: String) -> void:
+	botines.erase(clave)
+	if _sacos.has(clave):
+		_sacos[clave].queue_free()
+		_sacos.erase(clave)
+
+
+## Volvió: se lleva lo que le quedaba encima, o una parte. Lo demás se pierde.
+func devolver_cuerpo(m: Mago, parte: float) -> void:
+	var clave := "j%d" % m.quien
+	if not botines.has(clave):
+		return
+	var cosas_: Array = botines[clave]
+	var vuelven := cosas_.slice(0, roundi(cosas_.size() * parte))
+	if m.es_mio:
+		if m is Aprendiz:
+			m.bolsa = vuelven.map(Items.limpio)
+			m._vestir_bolsa()
+		else:
+			Mochila.recuperar(vuelven)
+			m.ajustar()
+	if Red.manda():
+		for c: Dictionary in cosas_:
+			if c.has("suelto") and tirados.has(c.suelto):
+				Red.mundo("tomado", [c.suelto, 0])
+	soltar_saco(clave)
 
 
 ## Lo dejo en el piso: donde lo solté, si no es muy lejos.
@@ -200,7 +311,7 @@ func _juntar_baston() -> void:
 	if not Mochila.puesto.baston.is_empty() or mago.muerto:
 		return
 	for t: Tirado in tirados.values():
-		if t.se_puede() and Items.de(t.item).clase == Items.BASTON and t.global_position.distance_to(mago.global_position) < 1.0:
+		if t.se_puede() and Items.de(t.item).clase == Items.BASTON and ((t.global_position - mago.global_position) * Vector3(1, 0, 1)).length() < 1.3:
 			t.usar()
 			return
 
@@ -235,6 +346,8 @@ func traer_aprendiz() -> void:
 
 
 func despedir_aprendiz() -> void:
+	if Experimentos.con_companero() and not Red.activa:
+		return
 	quitar_mago(Aprendiz.NUMERO)
 
 
@@ -294,25 +407,143 @@ func lugar_libre(quien: Mago) -> Vector3:
 	return mejor
 
 
+func _poner_rama() -> void:
+	if Red.manda():
+		Experimentos.soltar_ajenos()
+		Experimentos.poner(Opciones.experimento)
+	elif not Red.rama.is_empty():
+		Experimentos.copiar(Red.rama)
+	if Experimentos.puesto == Experimentos.RUINAS and Experimentos.valor(Experimentos.RUINAS, Experimentos.ELEMENTOS) == 1:
+		var orden: Array = Red.jugadores.keys()
+		orden.sort()
+		Mago.gemas.assign([Poderes.FUEGO, Poderes.VIENTO] if orden.find(Red.yo()) % 2 == 0 else [Poderes.TIEMPO, Poderes.VIENTO])
+
+
+## Cambió la rama o una de sus perillas, sin reiniciar: se suelta lo que estaban casteando.
+func _cambiar_rama() -> void:
+	_poner_rama()
+	for m: Mago in magos.values():
+		m.conjuro.cortar()
+		m._vaciar_orbes()
+		m.bolas.vaciar()
+		m.circulo.opaco = 1.0 if m == mago else 0.45
+	mago.poner_variantes()
+	inventario.hide()
+	hud.cerrar_menu()
+	_poblar_rama()
+	if Red.manda():
+		Opciones.guardar()
+		Red.mundo("rama", Experimentos.foto())
+
+
+## Sale el guardián de una ruina. Devuelve cuál es, entre los dummies. Sólo en el que manda.
+func llamar_guardian(donde: Vector3) -> int:
+	var cual := dummies.size()
+	for d in dummies:
+		if d is Enemigo and d.muerto and (d as Enemigo).tipo == Enemigo.GUARDIAN:
+			cual = d.indice
+	Red.mundo("bicho", [cual, Enemigo.GUARDIAN, donde])
+	return cual
+
+
+## Lo que cada rama pone en la arena.
+func _poblar_rama() -> void:
+	Compas.olvidar()
+	for p: Pergamino in pergaminos.values():
+		p.queue_free()
+	pergaminos.clear()
+	for r in ruinas:
+		r.queue_free()
+	ruinas.clear()
+	if obrador != null:
+		obrador.queue_free()
+		obrador = null
+	for n: Node in [olla, muestrario]:
+		if n != null:
+			n.queue_free()
+	olla = null
+	muestrario = null
+	if Experimentos.puesto == Experimentos.POCIONES and Experimentos.valor(Experimentos.POCIONES, Experimentos.CALDERO) == 0:
+		olla = Olla.new()
+		olla.position = Vector3(0, 0, 3.4)
+		add_child(olla)
+		mago.global_position = olla.position + Vector3(0, 0.1, 2.5)
+		mago.destino = mago.global_position
+	elif Experimentos.puesto in [Experimentos.HERRERIA, Experimentos.POCIONES]:
+		obrador = Obrador.new()
+		obrador.cual = "yunque" if Experimentos.puesto == Experimentos.HERRERIA else "caldero"
+		obrador.position = Vector3(0, 0, 3.4)
+		add_child(obrador)
+		if ((mago.global_position - obrador.position) * Vector3(1, 0, 1)).length() < 2.5:  # no nacer adentro
+			mago.global_position = obrador.position + Vector3(0, 0.1, 2.8)
+			mago.destino = mago.global_position
+	if Experimentos.puesto in [Experimentos.EFECTOS, Experimentos.MALES]:
+		muestrario = Muestrario.new()
+		muestrario.males = Experimentos.puesto == Experimentos.MALES
+		add_child(muestrario)
+		mago.global_position = Vector3(0, 0.1, 15.6)
+		mago.destino = mago.global_position
+	for m: Mago in magos.values():
+		m.limpiar_males(true)
+	if Experimentos.puesto in [Experimentos.RUINAS, Experimentos.REVIVIR]:
+		var vida := Experimentos.puesto == Experimentos.REVIVIR
+		for k in 1 if vida else Ruina.RECETAS.size():
+			var r: Ruina = RuinaVida.crear(Experimentos.valor(Experimentos.REVIVIR, Experimentos.ALTAR)) if vida else Ruina.de(k)
+			ruinas.append(r)
+			add_child(r)
+	var revivir := Experimentos.puesto == Experimentos.REVIVIR
+	for m: Mago in magos.values():
+		if revivir and Experimentos.valor(Experimentos.REVIVIR, Experimentos.VUELVE) == Experimentos.GANADO:
+			m.poner_puntos(Mago.GANADO)
+		else:
+			m.poner_puntos({"vida": 0, "mana": 0, "paso": 0})
+		if m.es_mio and m.espera_vida and not revivir and not oleadas.activa:
+			m.revivir(m.vida_max)
+	if Experimentos.con_companero() and not Red.activa:
+		if revivir and magos.has(Aprendiz.NUMERO):  # uno nuevo, para matarlo de vuelta
+			_sacar_aprendiz()
+		traer_aprendiz()
+		if revivir:
+			_matar_aprendiz.call_deferred()
+	elif not oleadas.activa:
+		despedir_aprendiz()
+
+
+func _sacar_aprendiz() -> void:
+	devolver_cuerpo(magos[Aprendiz.NUMERO], 0.0)
+	for t: Tirado in tirados.values():  # y su carne
+		if t.item.t == "carne":
+			Red.mundo("tomado", [t.numero, 0])
+	quitar_mago(Aprendiz.NUMERO)
+
+
+## En Revivir, solo, tu compañero ya está caído.
+func _matar_aprendiz() -> void:
+	var m: Mago = magos.get(Aprendiz.NUMERO)
+	if m == null or m.muerto or Experimentos.puesto != Experimentos.REVIVIR:
+		return
+	m.global_position = Vector3(0.6, 0, -0.6)
+	m.poner_puntos(Mago.GANADO if Experimentos.valor(Experimentos.REVIVIR, Experimentos.VUELVE) == Experimentos.GANADO else m.puntos)
+	m._morir(Vector3.ZERO, -1, 0.0)
+
+
 func anotar_baja(de: int, a: int) -> void:
 	if not magos.has(de) or not magos.has(a) or de == a:
 		return
 	bajas[de] = bajas.get(de, 0) + 1
-	if a == Red.yo():
-		hud.decir("Te mató " + magos[de].nombre, Color(1, 0.35, 0.3), 4)
-	elif de == Red.yo():
-		hud.decir("¡Mataste a " + magos[a].nombre + "!", Color(1, 0.85, 0.35), 4)
-	else:
-		hud.decir("%s mató a %s" % [magos[de].nombre, magos[a].nombre], Color.WHITE)
 
 
 func quitar_mago(quien: int) -> void:
 	var m: Mago = magos.get(quien)
 	if m == null or m == mago:
 		return
-	hud.decir("Se fue " + m.nombre, Color.GRAY)
+	if not m.bot:
+		hud.decir("Se fue " + m.nombre, Color.GRAY)
 	efectos.humo(m.global_position + Vector3.UP, 12, 0.8)
 	magos.erase(quien)
+	if pergaminos.has(quien):
+		pergaminos[quien].queue_free()
+		pergaminos.erase(quien)
 	if m._alma != null:
 		m._alma.queue_free()
 	for otro: Mago in magos.values():
@@ -370,6 +601,8 @@ func _sacar_orbe(hechizo: int) -> void:
 ## Las muertes llegan en el mismo orden a todas las máquinas: alcanza con contarlas.
 func _anotar_resto(d: Dummy, cuanto: int) -> void:
 	_muertes += 1
+	if cuanto == Muertes.ENTERO:
+		_cuerpos[_muertes] = d._cadaver
 	if d.bando != 0 or cuanto == Muertes.DESINTEGRADO:
 		return
 	restos[_muertes] = {"tipo": (d as Enemigo).tipo if d is Enemigo else Enemigo.MUNECO, "nivel": cuanto, "donde": d.global_position,
@@ -389,8 +622,71 @@ func lugar_resto(k: int) -> Vector3:
 ## Lo que decide el que manda y pasa en todas las máquinas.
 func pasar(que: String, d: Array) -> void:
 	match que:
+		"rama":
+			if not Red.manda():
+				_cambiar_rama()
+		"ruina":
+			if d[0] < ruinas.size():
+				ruinas[d[0]].suceder(d.slice(1))
+		"muestra":  # a qué figura, qué elemento, desde dónde
+			if muestrario != null:
+				muestrario.llega(d)
+		"pergamino":  # de quién, qué le pasa
+			var abierto: Pergamino = pergaminos.get(d[0])
+			match d[1]:
+				"abre":
+					if abierto != null:
+						abierto.irse(true)
+						pergaminos.erase(d[0])
+						if abierto.cual == d[2]:  # el mismo: lo cierra
+							return
+					if magos.has(d[0]):
+						pergaminos[d[0]] = Pergamino.abrir(magos[d[0]], d[2])
+						add_child(pergaminos[d[0]])
+						sonidos.tocar("portal", 1.5, -8.0)
+				"quiebra":
+					Prodigio.quebrar(d[2], d[3])
+				"pinta":
+					if abierto != null:
+						abierto.pintado(d[2], d[3])
+				"listo":
+					if abierto != null:
+						abierto.completo()
+				"cierra", "sale":
+					if abierto != null:
+						abierto.irse(d[1] == "sale")
+						pergaminos.erase(d[0])
+						if d[1] == "sale" and magos.has(d[0]):
+							add_child(Prodigio.soltar(magos[d[0]], d[2], d[3], d[4]))
 		"cofre":  # cuál, si se abre
 			cofres[d[0]].poner(d[1])
+		"botin":  # de quién, qué le queda
+			botines[d[0]] = d[1].duplicate()
+			if d[0][0] in ["j", "m"] and not _sacos.has(d[0]):
+				var n := int(d[0].substr(1))
+				var saco := Saco.new()
+				saco.clave = d[0]
+				if d[0][0] == "j":
+					saco.mago = magos.get(n)
+				else:
+					saco.cadaver = _cuerpos.get(n)
+					saco.titulo = Enemigo.TIPOS[d[2]].nombre.capitalize()
+				_sacos[d[0]] = saco
+				add_child(saco)
+				var ahi: Node3D = saco.mago if saco.mago != null else saco.cadaver
+				if ahi != null:
+					saco.global_position = ahi.global_position
+		"se_llena":
+			botines.erase(d[0])
+		"recibe":  # quién, qué
+			if d[0] == Red.yo():
+				sonidos.tocar("chof", 1.4, -6.0)
+				if not Mochila.juntar(d[1]):
+					tirar_item(d[1])
+		"todos_arriba":
+			for m: Mago in magos.values():
+				if m.es_mio and m.espera_vida:
+					m.revivir(m.vida_max)
 		"cae":  # número, ítem, de dónde, adónde
 			var t := Tirado.new()
 			t.armar(d[0], d[1], d[2], d[3])
@@ -406,7 +702,6 @@ func pasar(que: String, d: Array) -> void:
 			tirados.erase(d[0])
 			if d[1] == Red.yo():
 				if Mochila.juntar(t.item):
-					hud.decir("+ " + t.titulo, Color(1, 0.9, 0.6))
 					sonidos.tocar("chof", 1.4, -6.0)
 				else:
 					tirar_item(t.item)
@@ -475,7 +770,7 @@ func pasar(que: String, d: Array) -> void:
 			Frasco.mojar(d[0], d[1], d[2], d[3])
 		"sin_muertos":
 			if magos.has(d[0]):
-				magos[d[0]].decir("No hay muertos cerca del cursor", Poderes.COLORES[Poderes.NECROMANCIA].lightened(0.3), 1)
+				magos[d[0]].negar()
 		"chispazo":
 			efectos.brote(d[1], d[0], 12, 6.0, 0.5, 0.4)
 			sonidos.tocar("fuego", 1.5, -8.0)
@@ -525,24 +820,24 @@ func pasar(que: String, d: Array) -> void:
 			if que == "cura":
 				m.curar(d[1])
 			elif que == "revive":
-				m.revivir(d[1])
+				if Experimentos.puesto != Experimentos.REVIVIR:  # ahí, sólo en un altar
+					m.revivir(d[1])
 			else:
 				m.dar_tiempo(d[1])
 		"sin_cuerpo":
 			if magos.has(d[0]):
-				magos[d[0]].decir("No quedó cuerpo: llevalo al altar", Poderes.COLORES[Poderes.VIDA], 2)
+				magos[d[0]].negar()
 		"lleva":  # a quién, quién (0: se le cayó)
 			if magos.has(d[0]):
 				magos[d[0]].portador = d[1]
 				if magos.has(d[1]):
-					magos[d[1]].decir("Llevás a %s: al altar" % magos[d[0]].nombre, Poderes.COLORES[Poderes.VIDA], 2)
 					sonidos.tocar("vida", 1.3, -6.0)
 		"altar":
 			if magos.has(d[0]):
 				efectos.brote(Poderes.VIDA, ALTAR + Vector3.UP, 70, 8.0, 1.0, 1.2)
 				efectos.onda(ALTAR + Vector3.UP * 0.1, Poderes.COLORES[Poderes.VIDA], 5.0, 0.8, 1.0)
 				sonidos.tocar("vida", 0.7, 0.0)
-				magos[d[0]].revivir(Mago.VIDA_MAX * 0.5, ALTAR + Vector3(0, 0.1, 1.6))
+				magos[d[0]].revivir(magos[d[0]].vida_max * 0.5, ALTAR + Vector3(0, 0.1, 1.6))
 		"zona_lenta":
 			efectos.onda(d[0] + Vector3.UP * 0.05, Poderes.COLORES[Poderes.TIEMPO], d[1], 0.6, 0.8)
 			efectos.brote(Poderes.TIEMPO, d[0] + Vector3.UP * 0.5, 40, 7.0, 0.7, 0.9)
@@ -565,8 +860,14 @@ func pasar(que: String, d: Array) -> void:
 			_anotar_resto(dummies[d[0]], d[3])
 			if Red.manda() and dummies[d[0]] is Enemigo and dummies[d[0]].bando == 0:
 				var deja := Items.de_bicho((dummies[d[0]] as Enemigo).tipo)
-				if not deja.is_empty():
-					var ahi := dummies[d[0]].global_position * Vector3(1, 0, 1)
+				var ahi := dummies[d[0]].global_position * Vector3(1, 0, 1)
+				if not deja.is_empty() and d[3] == Muertes.ENTERO:  # lo tiene encima; y el brujo suelta la vara
+					var lleva := [deja]
+					if (dummies[d[0]] as Enemigo).tipo == Enemigo.BRUJO and randf() < 0.4:
+						var vara := Items.nuevo("baston0")
+						lleva.append(vara.merged({"suelto": _cae(vara, ahi + Vector3.UP * 1.3, ahi + Vector3(randf_range(-1.5, 1.5), 0, 1.2))}))
+					Red.mundo("botin", ["m%d" % _muertes, lleva, (dummies[d[0]] as Enemigo).tipo])
+				elif not deja.is_empty():  # no quedó cuerpo: cae
 					_cae(deja, ahi + Vector3.UP, ahi + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 		"dummy_vuelve":
 			dummies[d[0]].volver()
@@ -580,7 +881,6 @@ func pasar(que: String, d: Array) -> void:
 			if m == null:
 				return
 			if que == "nada":
-				m.decir("No hay nada que agarrar", Color.GRAY)
 				m.sonar("puf", 1.3, -8.0)
 			elif que == "agarra":
 				m.sosteniendo = d[1]
@@ -614,6 +914,11 @@ func cursor() -> Vector3:
 	return Vector3(clampf(punto.x, -l, l), 0.0, clampf(punto.z, -l, l))
 
 
+## La cámara ya está arriba, mirando derecho al piso.
+func de_arriba() -> bool:
+	return _de_frente > 0.95
+
+
 func agarre_apretado() -> bool:
 	return cursor_forzado != null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
@@ -630,6 +935,16 @@ func _unhandled_input(evento: InputEvent) -> void:
 		return
 	if taller.visible and evento is InputEventKey and not evento.echo and evento.physical_keycode == KEY_SPACE:
 		taller.tecla(evento.pressed)
+		return
+	if obrador != null and obrador.faena != null:
+		if (evento is InputEventKey and not evento.echo and evento.physical_keycode == KEY_SPACE) or (evento is InputEventMouseButton and evento.button_index == MOUSE_BUTTON_LEFT):
+			if evento.pressed:
+				obrador.faena.apretar()
+			else:
+				obrador.faena.soltar()
+			return
+	if botin.visible and evento is InputEventKey and evento.pressed and not evento.echo and evento.physical_keycode == KEY_SPACE:
+		botin.llevar_todo()
 		return
 	if evento is InputEventKey and not evento.pressed and frasco_en_mano != "" and evento.physical_keycode == KEY_1 + Items.POCIONES.find(frasco_en_mano):
 		_soltar_frasco()
@@ -649,34 +964,48 @@ func _unhandled_input(evento: InputEvent) -> void:
 		elif evento.physical_keycode == KEY_I:
 			mochila.visible = not mochila.visible
 			inventario.hide()
+		elif Experimentos.puesto == Experimentos.PERGAMINOS and evento.physical_keycode >= KEY_1 and evento.physical_keycode <= KEY_9:
+			var rollo: int = evento.physical_keycode - KEY_1
+			if rollo < Items.PERGAMINOS.size() and not mago.muerto and not mago.conjuro.activo():
+				pedir("pergamino", ["abre", rollo])
+		elif Experimentos.puesto == Experimentos.EFECTOS and evento.physical_keycode >= KEY_1 and evento.physical_keycode <= KEY_9:
+			muestrario.tirar(evento.physical_keycode - KEY_1)
 		elif evento.physical_keycode >= KEY_1 and evento.physical_keycode < KEY_1 + Items.POCIONES.size():
 			frasco_en_mano = Items.POCIONES[evento.physical_keycode - KEY_1]
 			_desde_frasco = 0.0
-		elif evento.physical_keycode == KEY_TAB:
+		elif evento.physical_keycode == KEY_X:
+			hud.ramas = not hud.ramas
+			hud.ayuda = false
+		elif evento.physical_keycode == KEY_TAB and Experimentos.puesto == Experimentos.COMPLETO:
 			inventario.visible = not inventario.visible
 			mochila.hide()
 		elif evento.physical_keycode == KEY_H:
 			hud.ayuda = not hud.ayuda
-		elif evento.physical_keycode == KEY_L:
-			Mochila.sin_tope = not Mochila.sin_tope
-			mago.ajustar()
-			hud.movio("L")
-		elif evento.physical_keycode == KEY_C:  # cómo se ve el ritmo; con Shift, para atrás
-			Opciones.circulo = _otro("C", Circulo.ESTILOS, Opciones.circulo, evento)
-			Opciones.guardar()
-		elif evento.physical_keycode == KEY_V:  # cómo se oye
-			Opciones.oido = _otro("V", Sonidos.SENIALES, Opciones.oido, evento)
-			Opciones.guardar()
-		elif evento.physical_keycode == KEY_B:  # qué hace el mago
-			Opciones.gesto = _otro("B", MagoCuerpo.GESTOS, Opciones.gesto, evento)
-			Opciones.guardar()
+			hud.ramas = false
+		else:
+			mover(OS.get_keycode_string(evento.physical_keycode), -1 if evento.shift_pressed else 1)
 	elif evento is InputEventMouseButton and evento.pressed:
+		if evento.button_index == MOUSE_BUTTON_LEFT and pergaminos.has(mago.quien):
+			pergaminos[mago.quien].apretar()
+			return
+		if evento.button_index == MOUSE_BUTTON_LEFT and olla != null and olla.apretar():
+			return
 		if apunta_frasco() and evento.button_index == MOUSE_BUTTON_RIGHT:  # se arrepintió
 			frasco_en_mano = ""
 			return
 		if not mago.conjuro.activo() and evento.button_index == MOUSE_BUTTON_LEFT and hud.clic(evento.position):
 			return
 		if evento.button_index == MOUSE_BUTTON_LEFT:
+			for r in ruinas:
+				if r is AltarMano and (r as AltarMano).apretar(mago, cursor()):
+					return
+			for r in ruinas:  # el altar suena: el clic lo corta ahí
+				if r is RuinaVida and r.estado == Ruina.SUENA and r.adentro(mago):
+					if r.se_puede_cortar():
+						pedir("ruina", [r.indice, "corta"])
+					else:
+						mago.negar()
+					return
 			if not mago.conjuro.activo() and mago.sosteniendo.is_empty() and _usable_en(cursor()) != null:
 				_voy_a = _usable_en(cursor())
 			else:
@@ -687,10 +1016,48 @@ func _unhandled_input(evento: InputEvent) -> void:
 			_derecho = _voy_a == null
 
 
-## El que sigue de una lista de formas, o el de antes con Shift. Se ve arriba a la izquierda.
-func _otro(letra: String, lista: Array, va: int, evento: InputEventKey) -> int:
+## Mueve una perilla, por su tecla o con un clic. «R2» elige la rama 2; «F1»… son las de la rama.
+func mover(letra: String, paso := 1) -> void:
+	if letra.length() > 1 and letra[0] in ["F", "R"]:
+		var i := int(letra.substr(1))
+		if not Red.manda() or (letra[0] == "F" and (i < 1 or i > Experimentos.LISTA[Experimentos.puesto].perillas.size())):
+			return
+		if letra[0] == "R":
+			Opciones.experimento = i
+		else:
+			Experimentos.mover(i - 1, paso)
+		hud.movio(letra)
+		_cambiar_rama()
+		return
+	match letra:
+		"T":
+			Red.reiniciar()
+			return
+		"C":  # cómo se ve el ritmo
+			Opciones.circulo = posmod(Opciones.circulo + paso, Circulo.ESTILOS.size())
+		"V":  # cómo se oye
+			Opciones.oido = posmod(Opciones.oido + paso, Sonidos.SENIALES.size())
+		"B":  # qué hace el mago
+			Opciones.gesto = posmod(Opciones.gesto + paso, MagoCuerpo.GESTOS.size())
+		"N":  # las etapas cuatro y cinco
+			Opciones.etapas = posmod(Opciones.etapas + paso, Ascenso.FORMAS.size())
+		"M":  # cómo se ve lo que va cargando
+			Opciones.carga = posmod(Opciones.carga + paso, Mago.CARGAS.size())
+		"L":
+			Mochila.al_toque = not Mochila.al_toque
+			Opciones.recarga = Mochila.al_toque
+		"J":
+			Mochila.sin_tope = not Mochila.sin_tope
+			Opciones.sin_tope = Mochila.sin_tope
+		"G":
+			Opciones.no_falla = not Opciones.no_falla
+		"K":
+			Opciones.castiga = not Opciones.castiga
+		_:
+			return
+	mago.ajustar()
 	hud.movio(letra)
-	return posmod(va + (-1 if evento.shift_pressed else 1), lista.size())
+	Opciones.guardar()
 
 
 ## Un toque la toma; manteniendo se apunta, y al soltar vuela.
@@ -721,6 +1088,11 @@ func _process(delta: float) -> void:
 	if mirado != null:
 		mirado.marcado = 1.0
 	_juntar_baston()
+	# En Revivir, si cayeron todos no queda quién los traiga.
+	_caidos = _caidos + delta if Experimentos.puesto == Experimentos.REVIVIR and magos.values().all(func(m: Mago) -> bool: return m.espera_vida) else 0.0
+	if _caidos > 3.0 and Red.manda():
+		_caidos = 0.0
+		Red.mundo("todos_arriba", [])
 	if _voy_a != null:
 		_ir_a_usar()
 	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not mago.muerto and not pausa.visible and _derecho:
@@ -734,19 +1106,55 @@ func _process(delta: float) -> void:
 		for m: Mago in magos.values():
 			if not m.muerto:
 				sigo = m
-	var foco := sigo.global_position.lerp(cursor(), 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
+	var escribo: bool = pergaminos.has(mago.quien) and not pergaminos[mago.quien].listo  # dibujando, la cámara va pegada al mago
+	var foco := sigo.global_position.lerp(cursor(), 0.0 if escribo else 0.25) * Vector3(1, 0, 1) + Vector3(0, 0, 0.8)
+	# Adentro de una ruina grande se aleja y se queda más quieta, así entra toda.
+	var ruina: Ruina = null
+	for r in ruinas:
+		if r.radio > 5.0 and r.adentro(sigo):
+			ruina = r
+	# En el caldero y el yunque de las ramas se acerca, para ver lo que hacés.
+	var taller_: Node3D = olla if olla != null else obrador
+	var en_obrador := taller_ != null and (sigo.global_position - taller_.global_position).length() < Obrador.SE_VA
+	var en_muestras := muestrario != null and muestrario.adentro(sigo)
+	var en_olla := olla != null and not mago.muerto and olla.cerca()
+	_lejos = lerpf(_lejos, (ruina.radio - 3.0) / 3.8 if ruina != null else -1.6 if en_obrador else -0.5 if en_muestras else 0.0, minf(1.0, 2.0 * delta))
+	if ruina != null:
+		foco = foco.lerp(ruina.global_position + Vector3(0, 0, 2.3), 0.75)
+	if en_obrador:
+		foco = foco.lerp(taller_.global_position + Vector3(0, 0, 0.9), 0.8 if olla == null else 1.0)
+	if en_muestras:
+		foco = foco.lerp(Muestrario.MEDIO + Vector3(0, 0, 1.4), 0.95)
 	# y se acerca con cada cadena, hasta que el mago es demasiado grande para la pantalla.
 	_zoom = lerpf(_zoom, [1.0, 0.95, 0.91, 0.87, 0.93, 1.08][mini(mago.conjuro.cadena.size(), 5)], minf(1.0, 2.5 * delta))
 	# Cuando alguien se desata, el mundo se oscurece.
 	var oscuro := 0.0
 	for m: Mago in magos.values():
-		oscuro = maxf(oscuro, m.ascenso.desatado * 0.35 + m.ascenso.ascendido * 0.25)
+		oscuro = maxf(oscuro, m.ascenso.oscurece)
 		if m.ascenso.ascendido > 0.5:
 			efectos.temblar(0.3 if m.es_mio else 0.18)
+	oscuro = maxf(oscuro, tinieblas)
+	tinieblas = 0.0
+	parado = maxf(0.0, parado - delta)
+	_ambiental.adjustment_saturation = lerpf(_ambiental.adjustment_saturation, 0.12 if parado > 0.1 else 1.0, minf(1.0, 8.0 * delta))
 	_penumbra = lerpf(_penumbra, oscuro, minf(1.0, 4.0 * delta))
 	_ambiental.ambient_light_energy = 0.55 * (1.0 - _penumbra * 0.75)
 	_sol.light_energy = 0.9 * (1.0 - _penumbra)
-	camara.position = camara.position.lerp(foco + CAMARA * _zoom, minf(1.0, 4.0 * delta))
+	# Adentro de un altar se pone arriba, para verlo derecho y quieto mientras dibujás.
+	var altar: RuinaVida = null
+	for r in ruinas:
+		if r is RuinaVida and (r as RuinaVida).de_frente():
+			altar = r
+	_de_frente = move_toward(_de_frente, 1.0 if altar != null or escribo or en_olla else 0.0, delta * (4.0 if not pergaminos.is_empty() else 1.6))
+	var alla := foco + CAMARA * (_zoom + 0.2 * _lejos)
+	if altar != null:
+		alla = altar.global_position + Vector3(0, 24.0, 1.1)
+	elif en_olla:  # de arriba y cerca, en lo que queda libre entre la receta y el inventario
+		alla = olla.global_position + Vector3(0.5, 9.6, 1.05)
+	elif escribo:
+		alla = mago.global_position * Vector3(1, 0, 1) + Vector3(0, 16.0, 0.6)
+	camara.position = camara.position.lerp(alla, minf(1.0, (14.0 if escribo else 4.0) * delta))
+	camara.rotation.x = lerpf(_mira.x, -PI / 2.0, smoothstep(0.0, 1.0, _de_frente))
 
 
 func _ambiente() -> void:
@@ -760,6 +1168,7 @@ func _ambiente() -> void:
 	e.glow_enabled = true
 	e.glow_intensity = 0.7
 	e.glow_bloom = 0.05
+	e.adjustment_enabled = true
 	_ambiental = e
 	var w := WorldEnvironment.new()
 	w.environment = e
@@ -794,8 +1203,8 @@ func _nivel() -> void:
 		_bloque(Vector3(0, 0.15, s * LADO / 2), Vector3(LADO, 0.3, 0.8), muro)
 		_tope(Vector3(s * (LADO / 2 - 0.4), 0, 0), Vector3(-s, 0, 0))
 		_tope(Vector3(0, 0, s * (LADO / 2 - 0.4)), Vector3(0, 0, -s))
-		for z: float in [-9.0, 10.0]:
-			_bloque(Vector3(s * 10.0, 1.2, z), Vector3(1.4, 2.4, 1.4), muro)
+		for q: Vector2 in [Vector2(10.0, -9.0), Vector2(13.5, 7.5)]:
+			_bloque(Vector3(s * q.x, 1.2, q.y), Vector3(1.4, 2.4, 1.4), muro)
 
 
 ## Dos escalones y cuatro velas. No estorba: se camina por encima.

@@ -9,8 +9,10 @@ func ver(ok: bool, que: String) -> void:
 	if not ok: fallas += 1
 func esperar(s: float) -> void:
 	await create_timer(s).timeout
+## Sin ventana no hay fotos (ver probar.sh).
+func sin_ventana() -> bool: return DisplayServer.get_name() == "headless"
 func foto(n: String) -> void:
-	if not fotos: return
+	if not fotos or sin_ventana(): return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("user://f_%s.png" % n)
 func tecla(p: int, apretada := true) -> void:

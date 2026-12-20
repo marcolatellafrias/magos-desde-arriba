@@ -310,7 +310,16 @@ static func estela(poder: int, radio: float, cantidad: int) -> CPUParticles3D:
 	p.emission_sphere_radius = radio * 0.4
 	p.spread = 180.0
 	p.initial_velocity_max = 0.9
+	p.ready.connect(_renacer.bind(p.get_instance_id()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	return p
+
+
+## Las primeras partículas nacen apenas el emisor entra en escena, antes de que lo lleven a su lugar:
+## quedaba una llama en el centro del mapa. Ya ubicado, empieza de nuevo.
+static func _renacer(cual: int) -> void:
+	var p := instance_from_id(cual) as CPUParticles3D  # puede haberse borrado recién nacida
+	if p != null and p.emitting:
+		p.restart()
 
 
 ## Un poder hecho bola, para la mano y para lo que vuela.

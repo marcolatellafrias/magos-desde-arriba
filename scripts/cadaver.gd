@@ -10,6 +10,7 @@ var con := -1
 var v := Vector3.ZERO
 var mago: Mago  # null si es de un bicho
 var talla := 1.0
+var guarda := false  # lleva algo encima: no se va
 var _raiz: Node3D  # lo que se mueve
 var _modelo: Node3D
 var _partes := {}
@@ -184,11 +185,11 @@ func _physics_process(delta: float) -> void:
 		_copa.global_position = _raiz.global_position
 		for p: String in _metas:
 			_partes[p].rotation = _partes[p].rotation.lerp(_metas[p], f)
-		if mago == null and _t > 14.0:
+		if mago == null and _t > 14.0 and not guarda:
 			_talar()
 		return
 	if con == Poderes.HIELO:
-		if mago == null and _t > 12.0:
+		if mago == null and _t > 12.0 and not guarda:
 			romper(Vector3.ZERO)
 		return
 	if not de_pie or con == Poderes.TELEQUINESIS:
@@ -205,7 +206,7 @@ func _physics_process(delta: float) -> void:
 		_modelo.position.y = lerpf(_modelo.position.y, (0.05 if aplastado else 0.18) * talla, f)
 		if aplastado:
 			_modelo.scale = _modelo.scale.lerp(Vector3(1.35, 1.15, 0.2) * talla, minf(1.0, 12.0 * delta))
-	if mago == null and _t > 14.0:
+	if mago == null and _t > 14.0 and not guarda:
 		_modelo.position.y -= (_t - 14.0) * 0.02
 		if _t > 16.5:
 			queue_free()

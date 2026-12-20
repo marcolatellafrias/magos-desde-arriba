@@ -9,6 +9,10 @@ var direccion := Vector3.FORWARD
 var _vida := 1.7
 var _rapidez := 16.0
 var _giro := 0.0
+var astilla := false  # un pedazo de otra que se quebró
+var _se_debilita := false
+var _se_quiebra := false
+var _talla := 1.0
 var _trazo := Vector3.INF  # desde dónde falta dibujar la línea
 var _quedan := 0  # cuerpos que todavía atraviesa
 var _pasados: Array[RID] = []
@@ -20,6 +24,15 @@ func _ready() -> void:
 	_giro = 2.4 * golpe.mod(Poderes.TELEQUINESIS)
 	_vida += minf(3.0, 0.4 * golpe.mod(Poderes.TELEQUINESIS))
 	_quedan = golpe.atraviesa()
+	if Experimentos.de_bolas():
+		_vida = [0.85, 13.0 / _rapidez, 2.5][Experimentos.valor(Experimentos.PROYECTILES, Experimentos.ALCANCE)]
+		_se_debilita = not golpe.es_aire() and Experimentos.valor(Experimentos.PROYECTILES, Experimentos.AL_PEGAR) == 0
+		_se_quiebra = golpe.forma == Poderes.FUEGO and golpe.es_veloz() and Experimentos.valor(Experimentos.PROYECTILES, Experimentos.AL_PEGAR) == 3
+	if astilla:
+		_vida = 0.4
+		_rapidez = 15.0
+		_quedan = 0
+		_se_quiebra = false
 	_esfera.radius = clampf(0.3 + 0.05 * golpe.potencia, 0.35, 0.8)
 	_esfera.height = 2.6
 	var r := 0.16 + 0.08 * minf(golpe.potencia, 14.0)
@@ -75,6 +88,12 @@ func _physics_process(delta: float) -> void:
 		if _choca():
 			_llegar()
 			return
+	if Experimentos.de_bolas():  # no llega a ningún lado: se deshace en el aire
+		scale = Vector3.ONE * maxf(0.05, _talla * clampf(_vida / 0.2, 0.0, 1.0))
+		if _vida <= 0.0:
+			Juego.actual.efectos.humo(global_position, 4, 0.35)
+			queue_free()
+		return
 	if _vida <= (0.0 if Red.manda() else -0.6):
 		_llegar()
 
@@ -101,17 +120,45 @@ func _choca() -> bool:
 	consulta.exclude = no
 	consulta.collision_mask = 1
 	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(consulta, 6):
+		if _se_quiebra and (r.collider is Cuerpo or r.collider is Objeto):
+			_pasados.append(r.rid)
+			_quebrar(r.collider, r.rid)
+			return true
 		if _quedan <= 0 or not (r.collider is Cuerpo or r.collider is Objeto):
 			return true
 		_quedan -= 1
 		_pasados.append(r.rid)
 		Juego.actual.efectos.chispas(global_position, Poderes.COLORES[golpe.forma], 12, 9.0, 0.6, direccion)
 		if Red.manda():
-			Juego.actual.hechizos.tocar(r.collider, golpe, golpe.dano() * 0.7, direccion * (6.0 + golpe.potencia), quien, direccion)
+			Juego.actual.hechizos.tocar(r.collider, golpe, golpe.dano() * 0.7, direccion * (12.0 + 3.0 * golpe.potencia) + Vector3.UP * 4.0 if golpe.es_aire() else direccion * (6.0 + golpe.potencia), quien, direccion)
+		if _se_debilita:  # dejó un fuego en ése
+			golpe.potencia *= (_quedan + 1.0) / (_quedan + 2.0)
+			_talla = sqrt((_quedan + 1.0) / (golpe.atraviesa() + 1.0))
 	return false
 
 
+## La veloz pega y se parte: los pedazos siguen, abiertos en abanico.
+func _quebrar(contra: Node3D, rid: RID) -> void:
+	if Red.manda():
+		Juego.actual.hechizos.tocar(contra, golpe, golpe.dano() * 0.7, direccion * (6.0 + golpe.potencia), quien, direccion)
+	Juego.actual.efectos.chispas(global_position, Poderes.COLORES[golpe.forma], 20, 10.0, 0.6, direccion)
+	var n := mini(6, 2 + golpe.mod(Poderes.VIENTO))
+	for i in n:
+		var o := Orbe.new()
+		o.golpe = Golpe.con([golpe.forma], golpe.potencia * 1.4 / n)
+		o.quien = quien
+		o.hechizo = hash([hechizo, "astilla", i])
+		o.direccion = direccion.rotated(Vector3.UP, lerpf(-0.75, 0.75, i / (n - 1.0)))
+		o.astilla = true
+		o._pasados = [rid]
+		Juego.actual.add_child(o)
+		o.global_position = global_position
+
+
 func _llegar() -> void:
+	if _se_quiebra and not _pasados.is_empty():
+		queue_free()
+		return
 	_trazar()
 	if Red.manda():
 		Juego.actual.hechizos.impacto(global_position, golpe, quien, hechizo, direccion)

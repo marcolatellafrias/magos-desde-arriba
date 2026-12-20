@@ -30,8 +30,17 @@ Controles
   H                 abrir o cerrar la ayuda
   C                 cambia cómo se ve el ritmo en el piso; la última es sin nada
   V                 cambia cómo se oye
-  B                 cambia los gestos con que lo marca el mago (con Shift, las tres van para atrás)
-  L                 para probar: maná infinito
+  B                 cambia los gestos con que lo marca el mago (con Shift, van para atrás)
+  X                 abrir y cerrar el panel para elegir la rama (el juego completo o un experimento)
+  F1 a F5           las opciones de la rama
+  Mouse encima      de un elemento, una poción o el mapita: dice qué es y qué hace
+  T                 reiniciar el nivel, con la misma rama y las mismas opciones
+  N                 cambia qué pasa con cuatro y cinco cadenas
+  M                 cambia cómo se ve lo que vas cargando
+  L                 para probar: el maná se recarga de golpe (viene activado)
+  J                 para probar: los círculos de maná no se terminan (viene activado)
+  G                 para probar: no podés fallar, todo toque cuenta como bueno (viene activado)
+  K                 para probar: fallar no te hace nada (viene activado)
 
 Cómo se conjura
   Cada poder tiene su ritmo, dibujado en su tarjeta: punto es tocar, barra es mantener y soltar.
@@ -91,8 +100,10 @@ Espíritu (sólo puede ir primero, y se le suman ataques)
   Luz: encandila. Planta: deja clavado. Telequinesis: ataca al que apuntás con el cursor.
 
 Cofres, pociones y herrería
-  Hay cuatro cofres en las esquinas. Al abrirlos, lo de adentro salta al piso, y al rato se vuelven a llenar.
-  Los bichos también dejan cosas.
+  Hay cuatro cofres, dos a cada lado. Un clic los abre al lado del inventario, y vacíos, al rato se vuelven a llenar.
+  Los muertos se revisan igual: clic en el cuerpo, sea un bicho o un compañero caído. Clic en una cosa se la
+  lleva, espacio se lleva todo, y arrastrando desde el inventario la dejás adentro.
+  Lo que está en el piso son objetos: ruedan, los empuja el viento y se agarran con telequinesis.
   En el inventario (I) las cosas se arrastran; si las soltás afuera, quedan en el piso y las puede juntar otro.
   Clic derecho: ponerse algo o tomarlo. Con el mouse encima sale la tarjeta, que dice qué hace.
   Cualquier poción se puede tomar o tirar. Tirada rinde un poco menos, pero moja a todos los que estén cerca
@@ -124,9 +135,61 @@ Las muertes
     1 a 3    queda el cuerpo         te reviven con Vida
     4 a 6    quedás en pedazos       Vida, pero cuesta el doble
     7 o más  no queda nada           un compañero te lleva al altar, al fondo de la arena
+  Mientras estás caído en una ronda, lo que llevabas queda con tu cuerpo: al volver recuperás lo que no te sacaron.
   Necromancia levanta al que quedó entero; el que quedó en pedazos se arrastra.
   Las pifias siguen la misma cuenta: una chica te tira al piso, una grande te mata.
   Al electrocutado le quedan chispas: el próximo golpe que recibe salta al que está al lado.
+
+Los experimentos (X)
+  Proyectiles  cómo vuelan las bolas y qué pasa al pegar.
+  Dúo          castear de a dos.
+  Ruinas       cada piedra tiene un signo: triángulo fuego, espiral viento, reloj de arena tiempo. Se enciende
+               tocando ese elemento a tiempo. La del círculo la enciende cualquiera, pero uno solo: si la tocan
+               dos, es un error. Con F5 cambiás el estilo.
+               En el círculo tocás cuando pasa la bola; en los pilares, cuando se cierra el aro.
+               Con todos prendidos se abre lo del medio. Hay nueve en el mapa, y al entrar dice cuál es:
+                 cerca de donde empezás   una vuelta, chica
+                 abajo                    varias vueltas, una vuelta, pilares con el premio a la vista y encerrado
+                 a los costados           dos anillos al revés; dos vueltas y un guardián
+                 arriba                   dos anillos, 2 vueltas contra 3; dos anillos, uno sale tarde
+               Con varias vueltas, hay un surco alrededor del arca por cada una. Más vueltas, mejor premio.
+               Con dos anillos, a veces suenan dos piedras a la vez con el mismo signo: hacen falta dos magos.
+               El guardián sale al completar la ruina, y el arca se abre cuando cae.
+  Altar        tu compañero está caído. Sirve cualquier elemento, solo o entre varios. El tiempo es la sangre del
+               borde: corre desde que empezás, la línea sale cada vez más fina, y cuando se acaba vuelve como esté.
+               Con F1 cambiás el dibujo:
+                 a mano        dibujás los tres sellos con el clic apretado; salirte gasta más
+                 de memoria    la llama lo dibuja una vez, se borra, y lo repetís
+                 espejo        se ve una mitad, y hacés la otra
+                 gira          el piso da vueltas mientras dibujás
+                 3, 4, 5       mantené cada lado y soltá en la punta; errar te vuelve tres atrás
+                 sin repetir   se van encendiendo las líneas que quedan: apretá en la que querés, hasta llegar
+               Con F2, hay menos sangre pero el dibujo pasa por cuencos que la reponen.
+               Cortás con un clic (en los de dibujar, saliendo del círculo). La carne tirada ahí da más sangre.
+  Pergaminos   del 1 al 4 se abre uno: la cámara sube, y el sello aparece en el piso y te sigue. Dibujalo con el clic sin
+               dejar de caminar (clic derecho), antes de que se queme el borde. Cuanto antes, más fuerte.
+                 1 El ojo           mira adonde apuntás, y lo que mira se vuelve piedra
+                 2 La hora quieta   se para todo menos los magos; los golpes les llegan juntos al final
+                 3 La fosa          se abre el piso donde apuntás, y los de abajo los arrastran
+                 4 Luna de sangre   los enemigos sangran, y esa sangre los cura a ustedes
+               El ojo y la fosa esperan a que hagas otro clic para salir. Con la misma tecla lo cerrás.
+  Herrería     sin ventana: clic en la muestra de lo que querés hacer, y martillá cuando el aro se cierra
+               Se martilla con espacio o clic, y los materiales son gratis, para probar
+  Pociones     arrastrá las cosas del inventario al caldero, en el orden de la receta. Los puntos son hervores que
+               hay que esperar: soltá lo que sigue cuando se llena el último. Con F2 cambiás el desafío:
+                 a tiempo      esperar los hervores justos
+                 revolver      agarrá la cuchara con el clic y seguí a la cosa que da vueltas: cuando el caldo va con
+                               ella, se deshace. El caldo pesa, y la que sigue va para el otro lado. Muy rápido, vuelca
+                 elementos     con todo adentro, tocá el signo de cada burbuja cuando revienta
+               Si sale mal te enferma, y si mezclás cualquier cosa explota. Eso se ve con la G en «podés fallar».
+               Con F1 volvés al caldero de antes, el de las muestras alrededor.
+  Efectos      todos los efectos, uno al lado del otro, y no se gastan. Señalá una figura y del 1 al 9 le tirás un
+               elemento. Abajo de cada una están los elementos que le cambian algo. A los 6 segundos vuelve a empezar.
+  Males        enfermedades (contagian, se van solas), maldiciones (no se van solas, ni muriendo) y bendiciones (se
+               pierden al morir). Clic en una figura y la tenés; otro clic y se va. La pila de agua se lleva lo malo.
+  Timing       otras formas de mostrar cuándo tocar. F1 la forma: una barra arriba tuyo, una que corre, alrededor del
+               mouse, en el piso hacia donde apuntás, en los costados de la pantalla, o el círculo de siempre. F2 el
+               ritmo, para probarlas lento y rápido. F3 «se va sola»: se borra de los elementos que ya te salen.
 
 Etapas
   Con cada cadena el mago se transforma: a la tercera flota, a la cuarta se desata y a la quinta asciende.

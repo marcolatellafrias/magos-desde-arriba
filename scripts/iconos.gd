@@ -17,6 +17,10 @@ func foto(tipo: String) -> Texture2D:
 		var sv := _cuarto(tipo, 1.0)
 		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_fotos[tipo] = sv.get_texture()
+		var t := sv.create_tween()
+		for espera: float in [0.5, 1.5]:  # recién abierto el juego puede salir vacía: la saca de nuevo
+			t.tween_interval(espera)
+			t.tween_callback(sv.set_update_mode.bind(SubViewport.UPDATE_ONCE))
 	return _fotos[tipo]
 
 

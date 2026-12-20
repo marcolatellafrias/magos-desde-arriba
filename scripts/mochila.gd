@@ -11,24 +11,56 @@ static var puesto := {"baston": {"t": "baston1", "n": 1}, "cabeza": {"t": "sombr
 ## Cada cosa guardada: {"item", "x", "y"}. Arranca con algo para probar las dos estaciones.
 static var guardado: Array[Dictionary] = []
 static var _empezo := false
-static var sin_tope := false  # para probar: maná infinito
+static var en_cuerpo: Array = []  # lo que se quedó con mi cuerpo: cada cosa con su lugar
+static var sin_tope := false  # para probar: los círculos de maná no se terminan
+static var al_toque := false  # para probar: se recargan de golpe
 
 
 ## Cada vez que se arma la arena.
 static func empezar(prueba: bool) -> void:
 	if _empezo:
+		if not en_cuerpo.is_empty():  # se rearmó la arena conmigo caído
+			recuperar(en_cuerpo)
 		if puesto.baston.is_empty() and not guardado.any(func(g: Dictionary) -> bool: return Items.de(g.item).clase == Items.BASTON):
 			puesto.baston = Items.nuevo("baston0")  # quedó tirado en la arena de antes
 			avisar()
 		return
 	_empezo = true
-	sin_tope = prueba
+	sin_tope = prueba or Opciones.sin_tope
+	al_toque = prueba or Opciones.recarga
 	for i: Dictionary in [Items.nuevo("menta", 2), Items.nuevo("hongo", 2), Items.nuevo("ala"), Items.nuevo("rama", 2), Items.nuevo("hierro", 2), Items.nuevo("ambar"), Items.nuevo("curar", 3, 2), Items.nuevo("fuerza", 2, 2), Items.nuevo("calma", 2, 2), Items.nuevo("revivir", 1, 2), Items.nuevo("bomba", 2, 2), Items.nuevo("mana", 2, 2), Items.nuevo("tiara")]:
 		agregar(i)
 
 
 static func ropa() -> Array:
 	return [puesto.tunica.get("t", "tunica0"), puesto.botas.get("t", "botas0"), puesto.cabeza.get("t", "")]
+
+
+## Me morí: todo lo que llevaba queda con el cuerpo. Primero lo puesto.
+static func entregar() -> Array:
+	var res := []
+	for lugar: String in puesto:
+		if not puesto[lugar].is_empty():
+			res.append(puesto[lugar].merged({"lugar": lugar}))
+			puesto[lugar] = {}
+	for g in guardado:
+		res.append(g.item.merged({"x": g.x, "y": g.y}))
+	guardado.clear()
+	en_cuerpo = res
+	avisar()
+	return res
+
+
+## Vuelvo: lo que quedaba en el cuerpo, donde estaba.
+static func recuperar(cosas: Array) -> void:
+	en_cuerpo = []
+	for c: Dictionary in cosas:
+		var item := Items.limpio(c)
+		if c.has("lugar") and puesto[c.lugar].is_empty():
+			puesto[c.lugar] = item
+		elif not (c.has("x") and poner_en(item, c.x, c.y)):
+			agregar(item)
+	avisar()
 
 
 # --- La cuadrícula -----------------------------------------------------------
@@ -143,7 +175,7 @@ static func vestir(item: Dictionary) -> Dictionary:
 
 ## Los demás ven qué bastón llevo y cómo estoy vestido.
 static func avisar() -> void:
-	Red.elegir(Mago.gemas.duplicate(), -1 if puesto.baston.is_empty() else Items.de(puesto.baston).cual, ropa())
+	Red.elegir(Experimentos.gemas_mias(), -1 if puesto.baston.is_empty() else Items.de(puesto.baston).cual, ropa())
 
 
 ## Cuánto maná entra.

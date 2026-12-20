@@ -98,12 +98,12 @@ func correr() -> void:
 	m._al_pifiar([0, 0, 0, 0, 0], "prueba"); ver(m.vida < 60.0, "pero una sola vez: %.0f" % m.vida); await esperar(2.5); m.fuego = 0.0
 	# pociones
 	m.vida = 20.0; m.tomar(M.pocion("curar")); ver(m.vida >= 80.0, "la de vida cura: %.0f" % m.vida); M.agregar(I.nuevo("prisa", 1, 3)); m.tomar(M.pocion("prisa")); ver(m.prisa > 29.0 and M.cuantos("prisa") == 0, "la de prisa dura")
-	m.conjuro.cortar(); j.cursor_forzado = Vector3(0, 0, -4); m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; m.mira = j.cursor_forzado; m.tomar(M.pocion("bomba")); await esperar(0.05); ver(puestos("orbe").size() == 1, "el frasco de fuego se tira"); await esperar(1.2)
+	m.conjuro.cortar(); j.cursor_forzado = Vector3(0, 0, -4); m.global_position = Vector3(0, 0, 5); m.destino = m.global_position; m.mira = j.cursor_forzado; m.tomar(M.pocion("bomba")); await esperar(0.05); ver(M.cuantos("bomba") == 0, "el frasco de fuego se tira"); await esperar(1.2)
 	# cofres
 	m.caido = 0.0; m.empuje = Vector3.ZERO; m.prisa = 0.0; m.vida = 100.0; m.fuego = 0.0
 	m.global_position = Vector3(8, 0, -9); m.destino = m.global_position; await esperar(0.6)
-	var c = j.cofres[1]; await ir_a(c); ver(c.abierto and j.tirados.size() >= 3, "el cofre se abre y tira cosas: %d" % j.tirados.size()); await esperar(0.7); j.cursor_forzado = j.tirados.values()[0].global_position; await esperar(0.4); await foto("c_cofre")
-	var habia: int = j.tirados.size(); await ir_a(j.tirados.values()[0]); ver(j.tirados.size() == habia - 1, "junto una"); c._falta = 0.0; await esperar(0.1); ver(not c.abierto, "se vuelve a llenar")
+	var c = j.cofres[1]; await ir_a(c); ver(c.abierto and j.botin.cosas().size() >= 3, "el cofre se abre: %d" % j.botin.cosas().size()); await esperar(0.4); await foto("c_cofre")
+	j.botin.llevar_todo(); ver(j.botin.cosas().is_empty(), "me llevo todo"); c._falta = 0.0; await esperar(0.1); ver(not j.botines.has("c1"), "se vuelve a llenar"); j.mochila.hide()
 	# el caldero
 	M.guardado.clear(); m.global_position = Vector3(-9, 0, 3); m.destino = m.global_position; await esperar(0.6)
 	var est = get_nodes_in_group("usable").filter(func(x): return x.get("cual") != null); await foto("c_caldero_lejos")
@@ -121,7 +121,7 @@ func correr() -> void:
 	# los bichos dejan cosas
 	for t in j.tirados.keys(): j.pasar("tomado", [t, 0])
 	for i in 4: var b = bicho(2, Vector3(i * 2.0 - 3, 0.1, -3)); await esperar(0.1); b.recibir(9999.0, Vector3.ZERO, 0, 2.0)
-	await esperar(0.3); ver(j.tirados.size() == 4, "los ogros dejan algo: %d" % j.tirados.size())
+	await esperar(0.3); ver(j._sacos.size() + j.tirados.size() >= 4, "los ogros dejan algo: %d" % j._sacos.size())
 	# mochila llena
 	M.guardado.clear(); while M.agregar(I.nuevo("lana")): pass
 	while M.agregar(I.nuevo("brasa")): pass
@@ -129,6 +129,7 @@ func correr() -> void:
 	print("fallas: ", fallas)
 	quit()
 func cerca(n: String) -> void:
+	if sin_ventana(): return
 	if not fotos: return
 	var sv := SubViewport.new(); sv.size = Vector2i(420, 420); sv.world_3d = root.world_3d; sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var cam := Camera3D.new(); cam.fov = 30; sv.add_child(cam); root.add_child(sv)

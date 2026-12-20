@@ -18,6 +18,7 @@ var tiempo := 0.0
 var periodo := 0.8
 var apretado := false
 var lista := false
+var no_falla := false  # para probar: te espera, y todo toque cuenta como bueno
 
 
 func _init(estacion: String, lleva: Dictionary) -> void:
@@ -41,6 +42,8 @@ func avanzar(delta: float) -> void:
 		return
 	var antes := floorf(ahora() * 2.0)
 	tiempo += delta
+	if no_falla and va < notas.size():
+		tiempo = minf(tiempo, (notas[va].t + Conjuro.MARGEN_BIEN) * periodo)
 	var ya := floorf(ahora() * 2.0)
 	if ya > antes:
 		pulso.emit(int(ya) % 2 == 0)
@@ -74,20 +77,21 @@ func _probar() -> void:
 
 
 func _juzgar(c: int) -> void:
+	if no_falla:
+		c = maxi(c, Conjuro.BIEN)
 	notas[va].fue = c
 	va += 1
 	nota.emit(c, va - 1)
 
 
-func puntaje() -> float:
-	var suma := 0.0
-	for n in notas:
-		suma += [0.0, 0.0, 0.7, 1.0][n.fue + 1]
-	return suma / notas.size()
-
-
 func calidad() -> int:
-	var p := puntaje()
+	return calidad_de(notas)
+
+
+static func calidad_de(cuales: Array[Dictionary]) -> int:
+	var p := 0.0
+	for n in cuales:
+		p += [0.0, 0.0, 0.7, 1.0][n.fue + 1] / cuales.size()
 	var c := 0
 	for corte: float in CORTES:
 		c += int(p >= corte)

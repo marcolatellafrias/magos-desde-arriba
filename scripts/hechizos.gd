@@ -30,6 +30,9 @@ func lanzar(mago: Mago, cadena: Array, potencia: float, mira: Vector3, hechizo: 
 	var golpes := Poderes.golpes(cadena)
 	var forma: int = cadena[0]
 	var dir := _plano(mira - mago.global_position, -mago.global_basis.z)
+	if Experimentos.de_bolas() and not Poderes.es_ayuda(forma):
+		mago.bolas.soltar(golpes, factor, hechizo)
+		return
 	if modo == Poderes.RAYO_SEGUIDO:
 		impacto(mago.punta_del_rayo(), Golpe.con(cadena, potencia), mago.quien, hechizo, dir)
 		return
@@ -76,7 +79,7 @@ func _tanda(quien: int, desde: Variant, mira: Vector3, golpes: Array, factor: fl
 
 func _soltar_golpe(quien: int, origen: Vector3, mira: Vector3, g: Golpe, id: int, lugar := 0) -> void:
 	var dir := _plano(mira - origen, Vector3.FORWARD)
-	match g.forma:
+	match Poderes.FUEGO if g.es_aire() else g.forma:
 		Poderes.FUEGO:
 			if Puesto.todos("orbe").size() >= MAX_ORBES:
 				return
@@ -230,7 +233,7 @@ func latido(mago: Mago, n: int, veces: float) -> void:
 		if _plana(m.global_position - mago.global_position) > Aura.RADIO + 0.3:
 			continue
 		if not m.muerto:
-			if m.vida < Mago.VIDA_MAX:
+			if m.vida < m.vida_max:
 				Red.mundo("cura", [m.quien, cuanto])
 		elif m.espera_vida and m.nivel != Muertes.DESINTEGRADO:
 			m.junta += cuanto * (0.7 if m.nivel == Muertes.DESMEMBRADO else 1.5)
@@ -346,6 +349,9 @@ func _frenar(mago: Mago, potencia: float, mira: Vector3) -> void:
 		if not frenados.is_empty():
 			Red.mundo("zona_lenta", [mira, radio])
 			return
+		if Experimentos.con_companero():  # ahí el tiempo es sólo para otro
+			mago.negar()
+			return
 	Red.mundo("da_tiempo", [quien.quien, dura])
 
 
@@ -353,7 +359,9 @@ func _frenar(mago: Mago, potencia: float, mira: Vector3) -> void:
 func _dar_vida(mago: Mago, potencia: float, mira: Vector3) -> void:
 	var cuanto := 18.0 * potencia
 	var caido := _aliado(mago, mira, true)
-	if caido != mago and caido.nivel == Muertes.DESINTEGRADO:
+	if caido != mago and Experimentos.puesto == Experimentos.REVIVIR:  # ahí se revive en un altar
+		Red.mundo("sin_cuerpo", [mago.quien])
+	elif caido != mago and caido.nivel == Muertes.DESINTEGRADO:
 		Red.mundo("sin_cuerpo", [mago.quien])
 	elif caido != mago:  # en pedazos, cuesta el doble
 		Red.mundo("revive", [caido.quien, cuanto * (0.5 if caido.nivel == Muertes.DESMEMBRADO else 1.0)])

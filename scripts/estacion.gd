@@ -73,6 +73,56 @@ func usar() -> void:
 	Juego.actual.taller.abrir(self)
 
 
+func sonar(calidad: int, lugar: int) -> void:
+	var s := Juego.actual.sonidos
+	if calidad == Conjuro.MAL:
+		s.tocar("puf", 1.2, -8.0)
+		return
+	s.tocar("nota", [1.0, 1.2, 1.335, 1.5, 1.8, 2.0][lugar % 6], -5.0)
+	if calidad == Conjuro.PERFECTO:
+		s.tocar("perfecto", 1.2, -9.0)
+
+
+## Da lo que salió, o lo que pasa si salió mal. Devuelve qué decir.
+func entregar(receta: Dictionary, calidad: int) -> String:
+	var j := Juego.actual
+	if calidad == 0:  # al caldero lo arruina el tiempo: te deja bebé; al yunque, el fuego
+		var con := Poderes.TIEMPO if cual == "caldero" else Poderes.FUEGO
+		j.mago.conjuro.cortar()
+		j.mago._al_pifiar([con, con, con], "Salió mal")
+		return ""
+	j.sonidos.tocar("perfecto", [0.8, 1.0, 1.35][calidad - 1], -2.0)
+	if receta.sale == "mejora":
+		var b: Dictionary = Mochila.puesto.baston
+		b["m"] = mini(Items.MEJORA_MAXIMA, b.get("m", 0) + calidad)
+		return "Tu bastón quedó en +%d" % b.m
+	var item := Items.nuevo(receta.sale)
+	if Items.de(item).clase == Items.POCION:
+		item["q"] = calidad
+	elif Items.de(item).clase == Items.BASTON and calidad > 1:
+		item["m"] = calidad - 1
+	if not Mochila.agregar(item):
+		j.tirar_item(item)
+		return "No te entró: quedó en el piso"
+	return "Salió: " + Items.nombre(item)
+
+
+## Sube del caldero o del yunque, y va a parar a tus manos.
+func _mostrar_salida(tipo: String, alto := 1.5) -> void:
+	var j := Juego.actual
+	var f := Obrador.figura(tipo, 1.4 if Items.TIPOS[tipo].clase == Items.BASTON else 0.8)
+	j.add_child(f)
+	f.global_position = global_position + Vector3.UP * alto
+	j.efectos.chispas(f.global_position, Obrador.COLORES[2], 30, 5.0, 0.12, Vector3.UP)
+	var t := f.create_tween()
+	t.tween_property(f, "position:y", 3.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(f, "rotation:y", TAU, 1.1)
+	t.tween_method(func(u: float) -> void:
+		f.global_position = (global_position + Vector3.UP * 3.0).lerp(j.mago.global_position + Vector3.UP, u)
+		f.scale = Vector3.ONE * (1.0 - 0.8 * u), 0.0, 1.0, 0.3)
+	t.tween_callback(f.queue_free)
+
+
 ## Cómo responde a cada nota.
 func latir(calidad: int, color: Color) -> void:
 	var j := Juego.actual

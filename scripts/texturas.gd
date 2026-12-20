@@ -36,6 +36,12 @@ static func _hacer(nombre: String) -> Texture2D:
 				var n := _ruido.get_noise_3d(p.x * 1.5, p.y * 1.5, c * 3.0)
 				var q := clampf(1.25 - p.length() * 1.2 - n * 1.1 - c * 0.17, 0.0, 1.0)
 				return Color(1.0, clampf(q * 1.7, 0.25, 1.0), clampf(q * 1.6 - 0.6, 0.0, 1.0), smoothstep(0.05, 0.4, q)))
+		"lengua":  # como la llama, sin color: el que la usa le pone el suyo
+			return _tira(32, func(p: Vector2, c: int) -> Color:
+				var n := _ruido.get_noise_3d(p.x * 1.5, p.y * 1.5, c * 3.0)
+				var q := clampf(1.25 - p.length() * 1.2 - n * 1.1 - c * 0.17, 0.0, 1.0)
+				var v := clampf(0.45 + q * 0.8, 0.0, 1.0)
+				return Color(v, v, v, smoothstep(0.05, 0.5, q)))
 		"brillo":
 			return _pintar(64, 64, func(p: Vector2) -> Color:
 				return Color(1, 1, 1, pow(clampf(1.0 - p.length(), 0.0, 1.0), 1.7)), 24.0)

@@ -221,7 +221,7 @@ func recibir_foto(f: PackedFloat32Array) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if muerto:
+	if muerto or Juego.actual.parado > 0.0:
 		return
 	alza -= delta
 	_salpicado(delta)

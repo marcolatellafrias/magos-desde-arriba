@@ -3,8 +3,8 @@ class_name Items
 ## Un ítem suelto es un diccionario {"t": cuál, "n": cuántos, "q": calidad de la poción, "m": mejora del bastón}.
 ## Uno nuevo se agrega en TIPOS; si tiene una forma nueva, también en `modelo`.
 
-enum { INGREDIENTE, POCION, BASTON, TUNICA, BOTAS, ANILLO, COLLAR, CABEZA }
-const CLASES := ["Ingrediente", "Poción", "Bastón", "Túnica", "Botas", "Anillo", "Collar", "Cabeza"]
+enum { INGREDIENTE, POCION, BASTON, TUNICA, BOTAS, ANILLO, COLLAR, CABEZA, PERGAMINO }
+const CLASES := ["Ingrediente", "Poción", "Bastón", "Túnica", "Botas", "Anillo", "Collar", "Cabeza", "Pergamino"]
 const LUGARES := {BASTON: "baston", TUNICA: "tunica", BOTAS: "botas", ANILLO: "anillo", COLLAR: "collar", CABEZA: "cabeza"}
 const CALIDADES := ["", "floja", "buena", "perfecta"]
 const MEJORA_MAXIMA := 9
@@ -26,6 +26,7 @@ const TIPOS := {
 	"cuerno": {"nombre": "Cuerno de ogro", "clase": INGREDIENTE, "forma": "cuerno", "color": Color(0.45, 0.36, 0.28), "dice": "Pesa más de lo que parece.", "ritmo": [[2.0, S]]},
 	"ceniza": {"nombre": "Ceniza tibia", "clase": INGREDIENTE, "forma": "polvo", "color": Color(0.4, 0.36, 0.36), "flor": Color(1.0, 0.4, 0.1), "dice": "Nunca se termina de enfriar.", "ritmo": [[0.5, T]]},
 	"hueso": {"nombre": "Polvo de hueso", "clase": INGREDIENTE, "forma": "polvo", "color": Color(0.88, 0.85, 0.76), "flor": Color(1, 1, 1), "dice": "Mejor no preguntar de quién.", "ritmo": [[1.0, T]]},
+	"carne": {"nombre": "Pedazo de mago", "clase": INGREDIENTE, "forma": "carne", "color": Color(0.62, 0.12, 0.12), "dice": "Tirado en un altar: hay más sangre para dibujar.", "ritmo": [[1.0, T]]},
 	# para la herrería
 	"rama": {"nombre": "Rama de roble", "clase": INGREDIENTE, "forma": "rama", "color": Color(0.42, 0.28, 0.16), "dice": "Derecha y seca. Sirve para un bastón.", "ritmo": []},
 	"hierro": {"nombre": "Lingote de hierro", "clase": INGREDIENTE, "forma": "lingote", "color": Color(0.6, 0.63, 0.68), "dice": "Pide martillo.", "ritmo": [[0.5, T]]},
@@ -38,6 +39,11 @@ const TIPOS := {
 	"calma": {"nombre": "Poción de calma", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.85, 0.35), "dice": "El pulso va más lento, %d s.", "valores": [10, 18, 30]},
 	"bomba": {"nombre": "Bomba de fuego", "clase": POCION, "forma": "frasco", "color": Color(1.0, 0.3, 0.05), "dice": "Se tira al cursor: explota como %d de fuego.", "valores": [2, 4, 6]},
 	"mana": {"nombre": "Poción de maná", "clase": POCION, "forma": "frasco", "color": Color(0.2, 0.45, 1.0), "dice": "Te llena %d de maná.", "valores": [3, 6, 10]},
+	# pergaminos: lo que hacen está en Prodigio
+	"perg_ojo": {"nombre": "El ojo", "clase": PERGAMINO, "forma": "rollo", "color": Color(0.85, 0.8, 0.62), "dice": "Se abre un ojo arriba tuyo y mira adonde apuntás. Lo que mira se vuelve piedra."},
+	"perg_hora": {"nombre": "La hora quieta", "clase": PERGAMINO, "forma": "rollo", "color": Color(0.8, 0.62, 0.25), "dice": "Se para todo menos los magos. Los golpes que des les llegan juntos cuando vuelve a andar."},
+	"perg_fosa": {"nombre": "La fosa", "clase": PERGAMINO, "forma": "rollo", "color": Color(0.3, 0.28, 0.3), "dice": "Se abre el piso donde apuntás, y los de abajo arrastran a los que estén cerca."},
+	"perg_luna": {"nombre": "Luna de sangre", "clase": PERGAMINO, "forma": "rollo", "color": Color(0.75, 0.08, 0.05), "dice": "Los enemigos alrededor sangran, y esa sangre los cura a ustedes."},
 	# bastones: el orden es el de Baston.LISTA
 	"baston0": {"nombre": "Ramita", "clase": BASTON, "forma": "baston", "cual": 0, "dice": "Uno más de maná.", "mana": 1},
 	"baston1": {"nombre": "Vara de roble", "clase": BASTON, "forma": "baston", "cual": 1, "dice": "Dos más de maná.", "mana": 2},
@@ -63,6 +69,7 @@ const TIPOS := {
 	"perdon": {"nombre": "Collar del perdón", "clase": COLLAR, "forma": "collar", "color": Color(0.9, 0.9, 1.0), "dice": "Cada 20 s te perdona una pifia: no explota.", "perdona": 20.0},
 	"muelas": {"nombre": "Collar de muelas", "clase": COLLAR, "forma": "collar", "color": Color(0.95, 0.9, 0.7), "dice": "Todo pega un 12% más.", "potencia": 1.12}}
 
+const PERGAMINOS := ["perg_ojo", "perg_hora", "perg_fosa", "perg_luna"]  # en su rama, las teclas 1 a 4
 const POCIONES := ["curar", "revivir", "prisa", "fuerza", "calma", "bomba", "mana"]  # las teclas 1 a 7
 
 ## Lo que se puede hacer en cada estación. `mejora` es para el bastón que llevás puesto.
@@ -103,6 +110,14 @@ static func de(item: Dictionary) -> Dictionary:
 
 static func vale(item: Variant) -> bool:
 	return item is Dictionary and TIPOS.has(item.get("t", ""))
+
+
+## Sin las señas de dónde estaba.
+static func limpio(item: Dictionary) -> Dictionary:
+	var res := item.duplicate()
+	for seña: String in ["lugar", "x", "y", "suelto"]:
+		res.erase(seña)
+	return res
 
 
 static func nombre(item: Dictionary) -> String:
@@ -146,6 +161,17 @@ static func botin() -> Array:
 	return res
 
 
+## Lo de una ruina, según qué tan buena es: de 0 (la chica) a 3.
+static func botin_de(nivel: int) -> Array:
+	var res := []
+	for i in _azar.randi_range(1, 2) + nivel:
+		res.append(nuevo(COMUNES[_azar.randi() % COMUNES.size()]))
+	for i in nivel:
+		if i > 0 or _azar.randf() < 0.5:
+			res.push_front(nuevo(RAROS[_azar.randi() % RAROS.size()]))
+	return res
+
+
 ## Lo que deja un bicho, o nada.
 static func de_bicho(tipo: int) -> Dictionary:
 	if tipo >= DE_BICHO.size() or _azar.randf() > [0.3, 0.45, 1.0][tipo]:
@@ -162,6 +188,13 @@ static func modelo(tipo: String) -> Node3D:
 	var n := Node3D.new()
 	var c: Color = d.get("color", Color.WHITE)
 	match d.forma:
+		"rollo":
+			for k in 3:
+				var hoja := _poner(n, Efectos.caja(Vector3(0.62, 0.2, 0.02)), Color(0.82, 0.74, 0.56), Vector3(0, 0.19 - 0.19 * k, 0.03 * (k % 2)))
+				hoja.rotation.x = 0.12 * (1 - 2 * (k % 2))
+			for s: float in [-1.0, 1.0]:
+				_poner(n, Efectos.cono(0.09, 0.09, 0.76), Color(0.72, 0.62, 0.44), Vector3(0, 0.34 * s, 0.02)).rotation.z = PI / 2.0
+			_poner(n, Efectos.caja(Vector3(0.24, 0.24, 0.03)), c, Vector3(0, 0, 0.06), 0.5).rotation.z = PI / 4.0
 		"yuyo":
 			for i in 6:
 				var a := TAU * i / 6.0
@@ -222,6 +255,12 @@ static func modelo(tipo: String) -> Node3D:
 			palo.rotation.z = -0.6
 			_poner(n, Efectos.cono(0.04, 0.015, 0.36), c.darkened(0.1), Vector3(0.0, 0.2, 0)).rotation.z = 0.5
 			_poner(n, Efectos.cono(0.0, 0.1, 0.16), Color(0.4, 0.6, 0.25), Vector3(-0.1, 0.42, 0)).rotation.z = 3.6
+		"carne":
+			_poner(n, Efectos.cono(0.26, 0.3, 0.24), c, Vector3(0, -0.04, 0))
+			_poner(n, Efectos.cono(0.27, 0.22, 0.06), c.lightened(0.35), Vector3(0, 0.1, 0))
+			_poner(n, Efectos.cono(0.06, 0.06, 0.5), Color(0.9, 0.86, 0.74), Vector3(0, 0.12, 0))
+			for s: float in [-1.0, 1.0]:
+				_poner(n, Efectos.cono(0.06, 0.05, 0.1), Color(0.95, 0.92, 0.82), Vector3(s * 0.05, 0.4, 0))
 		"lingote":
 			for p: Array in [[Vector3(0, -0.12, -0.14), 0.0], [Vector3(0, -0.12, 0.16), 0.08], [Vector3(0.02, 0.07, 0.0), -0.05]]:
 				var b := _poner(n, Efectos.cono(0.16, 0.12, 0.17), c.darkened(0.1 - p[1]), p[0])

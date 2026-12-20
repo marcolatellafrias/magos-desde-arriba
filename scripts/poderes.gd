@@ -107,6 +107,13 @@ static func golpes(cadena: Array, modo := TOQUE) -> Array:
 	if modo != TOQUE:
 		return [cadena]
 	var res := []
+	if Experimentos.de_bolas():  # cada fuego que no sigue a otro es una bola más; el viento va con la última
+		for p: int in cadena:
+			if res.is_empty() or (p != VIENTO and res[-1][-1] != p):
+				res.append([p])
+			else:
+				res[-1].append(p)
+		return res
 	for p: int in cadena:
 		if res.is_empty() or (p == cadena[0] and res[-1][-1] != p):
 			res.append([p])

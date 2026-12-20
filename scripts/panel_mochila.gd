@@ -126,12 +126,12 @@ func _soltar(p: Vector2) -> void:
 			_llevo = {}
 			_sacarse(_de_donde.lugar)
 			if afuera:
-				j.tirar_item(item, j.cursor())
+				_dejar(item)
 			else:
 				Mochila.poner_en(item, c.x, c.y)
 	elif afuera:
 		_llevo = {}
-		j.tirar_item(item, j.cursor())
+		_dejar(item)
 	elif _lugar(p) != "":
 		if Items.LUGARES.get(Items.de(item).clase, "") == _lugar(p):
 			_llevo = {}
@@ -144,6 +144,22 @@ func _soltar(p: Vector2) -> void:
 		j.sonidos.tocar("chof", 1.6, -16.0)
 	else:
 		_devolver()
+
+
+## Lo solté afuera: en el cofre o el muerto que tengo abierto, o al piso.
+func _dejar(item: Dictionary) -> void:
+	var olla := Juego.actual.olla
+	if olla != null and olla.encima():  # al caldero va de a uno, y lo demás vuelve
+		if olla.echar(item.t):
+			item.n -= 1
+		if item.n > 0:
+			_guardar(item, _de_donde if _de_donde.has("x") else {"x": 0, "y": 0})
+		return
+	var b := Juego.actual.botin
+	if b.visible and b.get_global_rect().has_point(get_global_mouse_position()):
+		Juego.actual.pedir("mete", [b.clave, item])
+	else:
+		Juego.actual.tirar_item(item, Juego.actual.cursor())
 
 
 ## En qué casillero cae la esquina de lo que llevo.
@@ -212,12 +228,7 @@ func _draw() -> void:
 			donde = r.grow(-5)
 		else:
 			_icono(item, r.grow(-5))
-	var grilla := Rect2(MARGEN, Y_GRILLA, CELDA * Mochila.COLUMNAS, CELDA * Mochila.FILAS)
-	draw_rect(grilla, Color(0.04, 0.04, 0.07))
-	for x in Mochila.COLUMNAS + 1:
-		draw_line(grilla.position + Vector2(x * CELDA, 0), grilla.position + Vector2(x * CELDA, grilla.size.y), Color(1, 1, 1, 0.1))
-	for y in Mochila.FILAS + 1:
-		draw_line(grilla.position + Vector2(0, y * CELDA), grilla.position + Vector2(grilla.size.x, y * CELDA), Color(1, 1, 1, 0.1))
+	var grilla := _grilla(Y_GRILLA, Mochila.FILAS)
 	for g in Mochila.guardado:
 		var r := _en_grilla(g.x, g.y, g.item.t)
 		var encima := r.has_point(raton) and _llevo.is_empty()
@@ -244,6 +255,17 @@ func _draw() -> void:
 		iconos.quieto()
 
 
+## Los casilleros vacíos. Los mismos para el inventario y para lo que se abra al lado.
+func _grilla(y: float, filas: int) -> Rect2:
+	var r := Rect2(MARGEN, y, CELDA * Mochila.COLUMNAS, CELDA * filas)
+	draw_rect(r, Color(0.04, 0.04, 0.07))
+	for k in Mochila.COLUMNAS + 1:
+		draw_line(r.position + Vector2(k * CELDA, 0), r.position + Vector2(k * CELDA, r.size.y), Color(1, 1, 1, 0.1))
+	for k in filas + 1:
+		draw_line(r.position + Vector2(0, k * CELDA), r.position + Vector2(r.size.x, k * CELDA), Color(1, 1, 1, 0.1))
+	return r
+
+
 func _en_grilla(x: int, y: int, tipo: String) -> Rect2:
 	return Rect2(Vector2(MARGEN + x * CELDA, Y_GRILLA + y * CELDA), Vector2(Items.tamano(tipo)) * CELDA).grow(-1)
 
@@ -267,27 +289,8 @@ func _icono(item: Dictionary, r: Rect2, gira := false) -> void:
 		_texto(r.position + Vector2(2, 14), "+%d" % item.m, 13, Color(1, 0.85, 0.35))
 
 
-## Los datos, del tamaño del texto y pegados al ítem: arriba de él o, si no entra, abajo.
 func _tarjeta(item: Dictionary, de: Rect2) -> void:
-	var d := Items.de(item)
-	var nombre := Items.nombre(item)
-	var dice := Items.que_hace(item)
-	var ancho := clampf(_fuente.get_string_size(dice, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, 90.0, 190.0)
-	ancho = ceilf(maxf(ancho, _fuente.get_string_size(nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)) + 2.0
-	var texto := _fuente.get_multiline_string_size(dice, HORIZONTAL_ALIGNMENT_CENTER, ancho, 13).y
-	var tam := Vector2(ancho + 20.0, 48.0 + texto + (24.0 if d.has("ritmo") else 0.0))
-	var y := de.position.y - tam.y - 2.0
-	if y + position.y < 0.0:
-		y = de.end.y + 2.0
-	var r := Rect2(Vector2(minf(de.get_center().x - tam.x / 2.0, ANCHO - tam.x - 4.0), y), tam)
-	var medio := r.get_center().x
-	draw_rect(r, Color(0, 0, 0, 0.93))
-	_medio(Vector2(medio, y + 20), nombre, 15, Color(1, 0.85, 0.5))
-	_medio(Vector2(medio, y + 35), Items.CLASES[d.clase], 11, Color(1, 1, 1, 0.55))
-	draw_multiline_string(_fuente, Vector2(r.position.x + 10, y + 53), dice, HORIZONTAL_ALIGNMENT_CENTER, ancho, 13, -1, Color.WHITE)
-	if d.has("ritmo"):
-		var largo: float = 0.0 if d.ritmo.is_empty() else d.ritmo[-1][0] * 28.0
-		PanelMochila.figura(self, Vector2(medio - largo / 2.0, r.end.y - 13), d.ritmo)
+	Tarjeta.de_item(self, item, de, Rect2(0.0, -position.y, ANCHO, 9999.0))
 
 
 ## Punto es tocar, barra es mantener.

@@ -11,8 +11,8 @@ extends Node
 
 signal cambio()
 
-const VERSION := "0.18"
-const MENSAJES := "0.14"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
+const VERSION := "0.37"
+const MENSAJES := "0.37"  # la versión en que cambiaron los mensajes por última vez: con ésa o más nueva se puede jugar
 const PUERTO := 24611
 const MAXIMO := 4
 const LETRAS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin las que se confunden
@@ -26,6 +26,7 @@ var abierta := false  # la abrí yo
 var estado := "Jugando solo"
 var codigo := ""
 var jugadores := {}  # id -> {"nombre", "aspecto", "gemas", "baston", "ropa"}
+var rama := []  # la del que abrió: ver Experimentos.foto
 var steam: Object = null
 var nota_steam := "Steam no está en uso"
 var _sala := 0
@@ -153,7 +154,7 @@ func _equipos(quienes: Dictionary) -> void:
 
 
 func _lo_mio() -> void:
-	Mago.gemas.assign(jugadores[yo()].gemas)
+	Experimentos.elegir_gemas(jugadores[yo()].gemas)
 	Mago.baston = jugadores[yo()].baston
 
 
@@ -163,7 +164,7 @@ func nuevo_id() -> int:
 
 
 func _solo() -> void:
-	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "gemas": Mago.gemas.duplicate(), "baston": Mago.baston, "ropa": Mochila.ropa()}}
+	jugadores = {1: {"nombre": _mi_nombre(), "aspecto": 0, "gemas": Experimentos.gemas_mias(), "baston": Mago.baston, "ropa": Mochila.ropa()}}
 
 
 func _mi_nombre() -> String:
@@ -266,7 +267,7 @@ func _contar() -> void:
 # --- Entradas y salidas ------------------------------------------------------
 
 func _al_conectar() -> void:
-	_hola.rpc_id(1, MENSAJES, _mi_nombre(), Mago.gemas, Mago.baston, Mochila.ropa())
+	_hola.rpc_id(1, MENSAJES, _mi_nombre(), Experimentos.gemas_mias(), Mago.baston, Mochila.ropa())
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -283,7 +284,7 @@ func _hola(version: String, nombre := "", gemas := [], baston := 1, ropa := []) 
 		aspecto += 1
 	jugadores[id] = {"nombre": nombre.left(24), "aspecto": aspecto, "gemas": gemas, "baston": clampi(baston, -1, Baston.LISTA.size() - 1), "ropa": ropa}
 	_repartir(true)
-	_arrancar.rpc(jugadores)
+	_arrancar.rpc(jugadores, Experimentos.foto())
 	_contar()
 
 
@@ -294,10 +295,24 @@ func _rechazo(motivo: String) -> void:
 
 ## Todos arrancan de la misma arena: no hace falta contarle al que llega lo que pasó antes.
 @rpc("authority", "call_local", "reliable")
-func _arrancar(quienes: Dictionary) -> void:
+func _arrancar(quienes: Dictionary, cual: Array) -> void:
 	jugadores = quienes
+	rama = cual
 	_lo_mio()
 	_contar()
+	_recargar()
+
+
+## El nivel de cero, con la misma rama y las mismas opciones. En línea lo decide el que abrió, y es para todos.
+func reiniciar() -> void:
+	if activa and manda():
+		_reiniciar.rpc()
+	elif manda():
+		_recargar()
+
+
+@rpc("authority", "call_local", "reliable")
+func _reiniciar() -> void:
 	_recargar()
 
 
@@ -347,6 +362,8 @@ func mundo(que: String, datos: Array) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _mundo(que: String, datos: Array) -> void:
+	if que == "rama":
+		rama = datos
 	if _hay_juego():
 		Juego.actual.pasar(que, datos)
 

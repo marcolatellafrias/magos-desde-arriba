@@ -1,6 +1,6 @@
 class_name Cofre
 extends Usable
-## Un cofre: se abre con un clic y lo de adentro salta al piso. Al rato se vuelve a llenar.
+## Un cofre: con un clic se abre al lado del inventario. Vacío, al rato se vuelve a llenar.
 ## Qué trae lo decide el que manda.
 
 const VUELVE := 45.0
@@ -36,32 +36,34 @@ func _ready() -> void:
 	add_child(_luz)
 
 
-func se_puede() -> bool:
-	return not abierto
+func clave() -> String:
+	return "c%d" % indice
 
 
 func usar() -> void:
-	Juego.actual.pedir("abre", [indice])
+	Juego.actual.abrir_botin(self, clave())
 
 
 func poner(si: bool) -> void:
 	abierto = si
-	_falta = VUELVE
 	var t := create_tween().set_parallel()
 	t.tween_property(_tapa, "rotation:x", -1.9 if si else 0.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var j := Juego.actual
 	if si:
-		_luz.light_energy = 3.5
+		_luz.light_energy = 1.2
 		t.tween_property(_luz, "light_energy", 0.0, 1.6)
-		j.efectos.chispas(global_position + Vector3.UP * 0.7, Color(1, 0.8, 0.35), 22, 5.0, 0.12, Vector3.UP)
 		j.sonidos.tocar("golpe", 1.3, -6.0)
-		j.sonidos.tocar("perfecto", 1.5, -8.0)
 	else:
 		j.sonidos.tocar("golpe", 1.6, -14.0)
 
 
 func _process(delta: float) -> void:
-	if abierto and Red.manda():
+	var cosas: Variant = Juego.actual.botines.get(clave())
+	var vacio: bool = cosas != null and cosas.is_empty()
+	titulo = "Cofre (vacío)" if vacio else "Cofre"
+	if not vacio:
+		_falta = VUELVE
+	elif Red.manda():
 		_falta -= delta
 		if _falta <= 0.0:
-			Red.mundo("cofre", [indice, false])
+			Red.mundo("se_llena", [clave()])

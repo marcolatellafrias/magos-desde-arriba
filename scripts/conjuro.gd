@@ -75,6 +75,12 @@ var limite := 0:  # cuánto maná entra (0 = infinito)
 		mana = n if limite == 0 else minf(mana, n)
 		limite = n
 var mana := 0.0
+var sin_fin := false  # al llegar al tope, aparecen más círculos, hasta que termina el hechizo
+var al_toque := false  # se llena de golpe al terminar, y lo prendido no gasta
+var no_falla := false  # para probar: todo toque cuenta como bueno, y nada se pasa
+var _contra := -1.0  # en qué hueco entre pulsos fue el último viento
+var ajenos: Array[int] = []  # cuáles eslabones puso un compañero
+var extra := 0  # los que aparecieron de más
 var vuelve := 1.0  # cuánto más rápido se llena, por el equipo
 var _pausa := 0.0
 var _fino := false  # la última del rayo fue perfecta: gasta la mitad
@@ -132,6 +138,13 @@ func copiar(f: Array) -> void:
 		figura = -1
 
 
+## Las notas de ese poder después de la primera, según la rama.
+static func figura_de(poder: int) -> Array:
+	if poder == Poderes.VIENTO and Experimentos.de_bolas() and Experimentos.valor(Experimentos.PROYECTILES, Experimentos.VIENTO) != Experimentos.MANTENER:
+		return []
+	return FIGURAS[poder]
+
+
 ## Cómo empieza ese hechizo, con la primera nota incluida. El que se mantiene es una barra.
 static func empieza(poder: int, como: int) -> Array:
 	match como:
@@ -143,7 +156,7 @@ static func empieza(poder: int, como: int) -> Array:
 			return [[0.0, TOCAR], [1.0, TOCAR], [2.0, TOCAR]]
 	if Poderes.SOSTENIDOS.has(como):  # se van juntando: acelera
 		return [[0.0, TOCAR], [0.95, TOCAR], [1.6, TOCAR], [2.1, TOCAR]]
-	return [[0.0, TOCAR]] + FIGURAS[poder]
+	return [[0.0, TOCAR]] + figura_de(poder)
 
 
 func variante(poder: int) -> int:
@@ -159,7 +172,7 @@ func notas_de(i: int, poder: int) -> Array:
 			return MANTENER[poder]
 		if poder == cadena[0]:
 			return []
-	return FIGURAS[poder]
+	return figura_de(poder)
 
 
 ## Las del que se está tocando.
@@ -205,16 +218,36 @@ func la_frase() -> Array:
 
 ## No le alcanza para otro eslabón.
 func completo() -> bool:
-	return limite > 0 and mana < 0.999
+	return limite > 0 and mana < 0.999 and not sin_fin
 
 
 func cargar(cuanto: float) -> void:
-	mana = clampf(mana + cuanto, 0.0, limite)
+	mana = clampf(mana + cuanto, 0.0, limite + extra)
+
+
+## Un eslabón, un círculo.
+func _gastar() -> void:
+	if sin_fin and limite > 0 and mana < 0.999:
+		_crecer_mana()
+	cargar(-1.0)
+
+
+func _crecer_mana() -> void:
+	extra += 1
+	mana += 1.0
 
 
 func calidad_de(t: float) -> int:
 	var n := maxf(1.0, roundf(t / periodo()))
 	return _calificar(t / periodo() - n, MARGEN_BIEN * (1.0 - 0.35 * inestable))
+
+
+## Lo que vale un toque. Si no se puede fallar, el malo es bueno y el reloj va a donde debía estar.
+func _vale(calidad: int, pulso_: float) -> int:
+	if calidad != MAL or not no_falla:
+		return calidad
+	tiempo = pulso_ * periodo()
+	return BIEN
 
 
 func _calificar(error: float, margen: float) -> int:
@@ -286,7 +319,9 @@ func avanzar(delta: float) -> void:
 			racha = 0
 	if not activo():
 		_pausa -= delta
-		if _pausa <= 0.0:
+		if al_toque:
+			cargar(limite)
+		elif _pausa <= 0.0:
 			cargar(MANA_VUELVE * vuelve * delta)
 		return
 	var medio := periodo() * 0.5
@@ -295,21 +330,31 @@ func avanzar(delta: float) -> void:
 	if floorf(tiempo / medio) > antes:
 		pulso.emit(posmod(int(floorf(tiempo / medio)), 2) == 0)
 	if rayo > 0.0:
-		cargar(-(RAYO_GASTA + RAYO_GASTA_MAS * rayo) * (0.5 if _fino else 1.0) * delta)
-		if limite > 0 and mana <= 0.0:
+		if not al_toque:
+			cargar(-(RAYO_GASTA + RAYO_GASTA_MAS * rayo) * (0.5 if _fino else 1.0) * delta)
+		if sin_fin and limite > 0 and mana <= 0.0 and not al_toque:
+			_crecer_mana()
+		if limite > 0 and mana <= 0.0 and not al_toque:
 			_apagar(true)
 		elif not con_frase():
 			_seguir_prendido(delta)
 		elif tiempo / periodo() > la_frase()[indice][0] + MARGEN_BIEN:  # dejó pasar una
-			_errar(true)
+			if no_falla:
+				tiempo = (la_frase()[indice][0] + MARGEN_BIEN) * periodo()
+			else:
+				_errar(true)
 		return
 	if figura != -1:
 		var n: Array = notas()[indice]
-		if tiempo / periodo() > n[0] + MARGEN_BIEN:
+		if tiempo / periodo() > n[0] + MARGEN_BIEN and no_falla:  # lo espera
+			tiempo = (n[0] + MARGEN_BIEN) * periodo()
+		elif tiempo / periodo() > n[0] + MARGEN_BIEN:
 			_fallar("No soltaste a tiempo" if n[1] == SOLTAR else "Se te pasó")
 	elif tiempo > periodo() * (PULSOS_DE_ESPERA + MARGEN_BIEN):
 		if modo == Poderes.MANTENIDO and completo():  # no podía seguir tocando
 			_apagar(true)
+		elif no_falla:
+			tiempo -= periodo()
 		else:
 			_fallar("Se te fue de las manos")
 
@@ -335,12 +380,17 @@ func _derivar(delta: float) -> void:
 
 func _seguir_prendido(delta: float) -> void:
 	_derivar(delta)
+	if no_falla:
+		inestable = minf(inestable, 0.95)
 	if rayo < 0.6:
 		_apagar(false)
 	elif inestable >= 1.0:
 		_fallar("Se te descontroló")
 	elif _regla("limite", false) and tiempo > periodo() * (PULSOS_DE_ESPERA + MARGEN_BIEN):
-		_fallar("Se te fue de las manos")
+		if no_falla:
+			tiempo -= periodo()
+		else:
+			_fallar("Se te fue de las manos")
 
 
 ## Un toque con algo prendido. Con otro ataque, en vez de alimentarlo, se lo mezcla.
@@ -348,7 +398,7 @@ func _tocar_prendido(poder: int) -> void:
 	if not Poderes.se_mezcla(cadena, poder):
 		no_va.emit(poder)
 		return
-	var calidad := calidad_de(tiempo)
+	var calidad := _vale(calidad_de(tiempo), 1.0)
 	if calidad == MAL:
 		_fino = false
 		if _regla("limite", false):
@@ -373,7 +423,7 @@ func _tocar_prendido(poder: int) -> void:
 	elif completo():
 		seco.emit()
 	else:
-		cargar(-1.0)
+		_gastar()
 		cadena.append(poder)
 		calidades.append(calidad)
 		cerrada.emit(poder, calidad)
@@ -435,7 +485,7 @@ func _acertar(poder: int, calidad: int) -> void:
 	elif completo():
 		seco.emit()
 	else:
-		cargar(-1.0)
+		_gastar()
 		cadena.append(poder)
 		calidades.append(calidad)
 		cerrada.emit(poder, calidad)
@@ -465,7 +515,7 @@ func _tocar_rayo(poder: int) -> void:
 		return
 	if la_frase()[indice][1] == SOLTAR:  # está sosteniendo otra
 		return
-	var calidad := ahora()
+	var calidad := _vale(ahora(), la_frase()[indice][0])
 	if calidad == MAL:
 		_errar(false)
 		return
@@ -482,7 +532,8 @@ func presionar(poder: int) -> void:
 		return
 	if figura != -1:
 		if poder != figura:
-			_fallar("Tecla equivocada")
+			if not no_falla:
+				_fallar("Tecla equivocada")
 		elif notas()[indice][1] == TOCAR:
 			_juzgar()
 		return
@@ -502,13 +553,21 @@ func presionar(poder: int) -> void:
 		espera_racha = -1.0
 		tiempo = 0.0
 	else:
-		calidad = calidad_de(tiempo)
+		var contra := poder == Poderes.VIENTO and Experimentos.de_bolas() and Experimentos.valor(Experimentos.PROYECTILES, Experimentos.VIENTO) == Experimentos.CONTRATIEMPO
+		if contra:  # en el medio de dos pulsos, uno por hueco, y el pulso sigue como venía
+			var medio := maxf(floorf(tiempo / periodo()) + 0.5, _contra + 1.0)
+			calidad = _vale(_calificar(tiempo / periodo() - medio, MARGEN_BIEN), medio)
+			_contra = medio
+		else:
+			calidad = _vale(calidad_de(tiempo), 1.0)
 		if calidad == MAL:
 			_fallar("Muy pronto" if tiempo < periodo() else "A destiempo")
 			return
-		# El pulso manda, no el dedo: así el ritmo no se corre.
-		tiempo -= maxf(1.0, roundf(tiempo / periodo())) * periodo()
-	cargar(-1.0)
+		if not contra:
+			# El pulso manda, no el dedo: así el ritmo no se corre.
+			tiempo -= maxf(1.0, roundf(tiempo / periodo())) * periodo()
+			_contra = -1.0
+	_gastar()
 	if cadena.is_empty():
 		modo = variante(poder)
 		if modo == Poderes.RAYO_SEGUIDO or Poderes.SOSTENIDOS.has(modo):
@@ -522,10 +581,30 @@ func presionar(poder: int) -> void:
 		_completar(0.0)
 
 
+## Un compañero suma un eslabón. Lo pagó con su maná, y vale lo que le salió a él.
+func sumar_ajeno(poder: int, calidad: int) -> void:
+	var n := roundf(tiempo / periodo())
+	if n >= 1.0:
+		tiempo -= n * periodo()
+		_contra = -1.0
+	suma += 1.6 if calidad == PERFECTO else 1.0
+	ajenos.append(cadena.size())
+	cadena.append(poder)
+	calidades.append(calidad)
+	cerrada.emit(poder, calidad)
+
+
+## Los dos tocaron lo mismo a la vez: el último eslabón vale doble.
+func reforzar() -> void:
+	suma += 1.6
+	calidades[-1] = PERFECTO
+	ajenos.append(cadena.size() - 1)
+
+
 func soltar(poder: int) -> void:
 	if rayo > 0.0:
 		if con_frase() and poder == _apretada and la_frase()[indice][1] == SOLTAR:
-			var calidad := ahora()
+			var calidad := _vale(ahora(), la_frase()[indice][0])
 			if calidad == MAL:
 				_errar(true)
 			else:
@@ -538,7 +617,7 @@ func soltar(poder: int) -> void:
 
 
 func _juzgar() -> void:
-	var calidad := ahora()
+	var calidad := _vale(ahora(), notas()[indice][0])
 	if calidad == MAL:
 		_fallar("Soltaste antes" if notas()[indice][1] == SOLTAR else "Muy pronto")
 		return
@@ -588,11 +667,14 @@ func lanzar() -> void:
 		espera_racha = 0.0 if bien != MAL else -1.0
 		lanzado.emit(todo, fuerza_, bien, false, Poderes.RAYO_SEGUIDO)
 		return
+	if figura != -1 and no_falla:  # la termina por él
+		_puntos.append(BIEN)
+		_completar(notas()[-1][0] * periodo())
 	if cadena.is_empty():
 		_fallar("No la cerraste")
 		return
 	var abierta := figura != -1
-	var calidad := MAL if abierta else calidad_de(tiempo)
+	var calidad := MAL if abierta else _vale(calidad_de(tiempo), 1.0)
 	if calidad == MAL:
 		racha = 0
 	var potencia: float = suma * [1.0, 1.1, 1.35][calidad] * (1.0 + 0.2 * mini(racha, 5))
@@ -625,6 +707,10 @@ func cortar() -> void:
 
 
 func _vaciar() -> void:
+	ajenos.clear()
+	_contra = -1.0
+	extra = 0
+	cargar(0.0)
 	_pausa = MANA_PAUSA
 	modo = Poderes.TOQUE
 	rayo = 0.0

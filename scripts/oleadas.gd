@@ -37,16 +37,14 @@ func empezar_ronda(n: int) -> void:
 	quedan = 0
 	calma = CALMA
 	_cola.clear()
-	j.hud.decir("Ronda %d" % n, Color(1, 0.85, 0.35), 5)
 	j.sonidos.tocar("perfecto", 0.5, 0.0)
 	_levantar_caidos(0.5)
 
 
-func terminar(motivo: String) -> void:
+func terminar(_motivo: String) -> void:
 	var j := Juego.actual
 	activa = false
 	_cola.clear()
-	j.hud.decir(motivo, Color(1, 0.45, 0.35), 5)
 	for d in j.dummies:
 		if d is Enemigo:
 			d.esconder()
@@ -62,9 +60,11 @@ func terminar(motivo: String) -> void:
 
 ## Cada máquina levanta a los suyos.
 func _levantar_caidos(con: float) -> void:
+	if Experimentos.puesto == Experimentos.REVIVIR:  # ahí se revive en un altar
+		return
 	for m: Mago in Juego.actual.magos.values():
 		if m.es_mio and m.espera_vida:
-			m.revivir(Mago.VIDA_MAX * con)
+			m.revivir(m.vida_max * con)
 
 
 ## De un desintegrado sólo queda el alma: hay que pasar a juntarla y llevarla al altar.
@@ -104,7 +104,8 @@ func _physics_process(delta: float) -> void:
 	if not activa or not Red.manda():
 		return
 	var j := Juego.actual
-	_al_altar()
+	if Experimentos.puesto != Experimentos.REVIVIR:
+		_al_altar()
 	if j.magos.values().all(func(m: Mago) -> bool: return m.espera_vida):
 		Red.mundo("se_termina", ["Cayeron todos en la ronda %d" % ronda])
 		return
@@ -130,7 +131,7 @@ func _physics_process(delta: float) -> void:
 ## En un borde, lejos de los magos.
 func _sacar(cual: int) -> void:
 	var j := Juego.actual
-	var l := Juego.LADO / 2.0 - 1.8
+	var l := 15.2
 	var lugar := Vector3.ZERO
 	for intento in 12:
 		var a := randf_range(-l, l)

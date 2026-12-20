@@ -37,8 +37,16 @@ Esc               menú: jugar con amigos, volumen, temblor, pantalla completa, 
 H                 abrir o cerrar la ayuda
 C                 cambia cómo se ve el ritmo en el piso; la última es sin nada
 V                 cambia cómo se oye
-B                 cambia los gestos con que lo marca el mago (con Shift, las tres van para atrás)
-L                 para probar: maná infinito
+B                 cambia los gestos con que lo marca el mago (con Shift, van para atrás)
+X                 abrir y cerrar el panel para elegir la rama (el juego completo o un experimento)
+F1 a F4           las opciones de la rama
+T                 reiniciar el nivel, con la misma rama y las mismas opciones
+N                 cambia qué pasa con cuatro y cinco cadenas
+M                 cambia cómo se ve lo que vas cargando
+L                 para probar: el maná se recarga de golpe (viene activado)
+J                 para probar: los círculos de maná no se terminan (viene activado)
+G                 para probar: no podés fallar, todo toque cuenta como bueno (viene activado)
+K                 para probar: fallar no te hace nada (viene activado)
 ```
 
 ## Cómo se conjura
@@ -67,7 +75,7 @@ F V F V F V    tres bolas chicas y rápidas, una atrás de la otra
 
 ## Cofres, pociones y herrería
 
-Los cofres y los bichos dejan ingredientes, ropa, anillos y collares. En el caldero se hacen pociones y en el yunque, bastones, anillos y mejoras.
+Los cofres y los muertos se abren con un clic, al lado del inventario: dejan ingredientes, ropa, anillos y collares. En el caldero se hacen pociones y en el yunque, bastones, anillos y mejoras.
 Los dos tienen el mismo minijuego: cada ingrediente tiene su ritmo, y cuanto mejor se toca, mejor sale.
 Lo que juntás dura mientras el juego esté abierto: todavía no se guarda.
 
